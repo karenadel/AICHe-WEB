@@ -1,0 +1,728 @@
+
+/* ============================================================
+   COURSES & WORKSHOPS MANAGEMENT
+   Page-specific styles.
+   Layout shell comes from admin-layout.css.
+   ============================================================ */
+
+
+/* ============================================================
+   GENERAL SECTIONS
+   ============================================================ */
+
+/* Replaces the outer spacing formerly supplied by .dashboard-layout. */
+.page-courses-workshops .dashboard {
+  width: calc(100% - (var(--space-lg) * 2));
+  max-width: 1440px;
+  margin: var(--space-lg) auto;
+}
+
+.page-courses-workshops .management-section {
+  width: 100%;
+}
+
+.page-courses-workshops .courses-section {
+  margin-top: var(--space-lg);
+}
+
+.page-courses-workshops .workshops-section {
+  margin-top: var(--space-lg);
+}
+
+
+/* ============================================================
+   PAGE HEADER
+   ============================================================ */
+
+.page-courses-workshops .page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  margin-top: 8px;
+}
+
+.page-courses-workshops .page-header > div {
+  min-width: 0;
+}
+
+.page-courses-workshops .page-header h2 {
+  margin: 0;
+}
+
+.page-courses-workshops .page-header p {
+  margin-top: 6px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+
+/* ============================================================
+   SECTION EYEBROW
+   ============================================================ */
+
+.page-courses-workshops .section-eyebrow {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+
+
+/* ============================================================
+   DIVIDER BETWEEN COURSES & WORKSHOPS
+   ============================================================ */
+
+.page-courses-workshops .management-divider {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 48px 0 32px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.page-courses-workshops .management-divider::before, .page-courses-workshops .management-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
+}
+
+.page-courses-workshops .management-divider span {
+  white-space: nowrap;
+}
+
+
+/* ============================================================
+   COURSE TOOLBAR
+   ============================================================ */
+
+.page-courses-workshops .page-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 20px 0;
+  flex-wrap: wrap;
+}
+
+.page-courses-workshops .page-toolbar input {
+  flex: 1;
+  min-width: 200px;
+  max-width: 320px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: var(--font-base);
+  color: var(--color-text);
+  background-color: var(--color-white);
+}
+
+.page-courses-workshops .page-toolbar input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+
+/* ============================================================
+   COURSES GRID
+   ============================================================ */
+
+.page-courses-workshops .courses-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+}
+
+
+/* ============================================================
+   COURSE CARD
+   ============================================================ */
+
+.page-courses-workshops .course-card {
+  position: relative;
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.15);
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.page-courses-workshops .course-card:hover {
+  transform: translateY(-4px) translateX(4px);
+  box-shadow: -4px 6px 15px rgba(0, 0, 0, 0.15);
+}
+
+
+/* ============================================================
+   COURSE IMAGE
+   ============================================================ */
+
+.page-courses-workshops .course-card__image {
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+  background-color: var(--color-bg);
+}
+
+
+/* ============================================================
+   COURSE BODY
+   ============================================================ */
+
+.page-courses-workshops .course-card__body {
+  padding: 16px;
+}
+
+.page-courses-workshops .course-card__name {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 6px 0;
+}
+
+.page-courses-workshops .course-card__students {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  margin: 0 0 14px 0;
+}
+
+
+/* ============================================================
+   COURSE FOOTER
+   ============================================================ */
+
+.page-courses-workshops .course-card__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.page-courses-workshops .course-card__view {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.page-courses-workshops .course-card__view:hover {
+  text-decoration: underline;
+}
+
+
+/* ============================================================
+   COURSE KEBAB MENU
+   ============================================================ */
+
+.page-courses-workshops .course-card__menu {
+  position: relative;
+}
+
+.page-courses-workshops .course-card__menu-btn {
+  background: none;
+  border: none;
+  font-size: 18px;
+  cursor: pointer;
+  color: var(--color-text-muted);
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.page-courses-workshops .course-card__menu-btn:hover {
+  background-color: var(--color-bg);
+}
+
+.page-courses-workshops .course-card__menu-dropdown {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  margin-bottom: 6px;
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  min-width: 140px;
+  z-index: 10;
+  overflow: hidden;
+}
+
+.page-courses-workshops .course-card__menu-dropdown.is-open {
+  display: block;
+}
+
+.page-courses-workshops .course-card__menu-dropdown a, .page-courses-workshops .course-card__menu-dropdown button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--color-text);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.page-courses-workshops .course-card__menu-dropdown a:hover, .page-courses-workshops .course-card__menu-dropdown button:hover {
+  background-color: var(--color-bg);
+}
+
+.page-courses-workshops .course-card__menu-dropdown button.danger {
+  color: var(--color-danger);
+}
+
+
+/* ============================================================
+   WORKSHOP PANEL
+   ============================================================ */
+
+.page-courses-workshops .panel {
+  margin-top: var(--space-md);
+}
+
+
+/* ============================================================
+   SECTION HEADER
+   ============================================================ */
+
+.page-courses-workshops .section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.page-courses-workshops .section-header h3 {
+  margin: 0;
+}
+
+.page-courses-workshops .workshop-count {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+
+/* ============================================================
+   WORKSHOP TABLE
+   ============================================================ */
+
+.page-courses-workshops .table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+}
+
+.page-courses-workshops .management-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 650px;
+}
+
+.page-courses-workshops .management-table th {
+  padding: 13px 16px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.page-courses-workshops .management-table td {
+  padding: 15px 16px;
+  font-size: 13px;
+  color: var(--color-text);
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.page-courses-workshops .management-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.page-courses-workshops .management-table tbody tr:hover {
+  background: rgba(0, 0, 0, 0.015);
+}
+
+
+/* ============================================================
+   WORKSHOP NAME
+   ============================================================ */
+
+.page-courses-workshops .workshop-name {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.page-courses-workshops .workshop-name__description {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  max-width: 500px;
+  line-height: 1.4;
+}
+
+
+/* ============================================================
+   SESSION COUNT
+   ============================================================ */
+
+.page-courses-workshops .session-count {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+
+/* ============================================================
+   WORKSHOP ACTIONS
+   ============================================================ */
+
+.page-courses-workshops .workshop-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.page-courses-workshops .table-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.page-courses-workshops .table-action:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.page-courses-workshops .table-action--delete:hover {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+
+/* ============================================================
+   EMPTY STATE
+   ============================================================ */
+
+.page-courses-workshops .empty-state {
+  text-align: center;
+  padding: 48px 20px;
+  border: 1px dashed var(--color-border);
+  border-radius: 9px;
+  margin-top: 16px;
+}
+
+.page-courses-workshops .empty-state h3 {
+  margin-bottom: 6px;
+  font-size: 15px;
+}
+
+.page-courses-workshops .empty-state p {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  margin: 0;
+}
+
+
+/* ============================================================
+   MODAL
+   ============================================================ */
+
+.page-courses-workshops .modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.page-courses-workshops .modal[hidden] {
+  display: none;
+}
+
+.page-courses-workshops .modal__overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.page-courses-workshops .modal__content {
+  position: relative;
+  z-index: 1;
+  width: min(560px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+}
+
+
+/* ============================================================
+   MODAL HEADER
+   ============================================================ */
+
+.page-courses-workshops .modal__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.page-courses-workshops .modal__header h2 {
+  margin: 0;
+}
+
+.page-courses-workshops .modal__close {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-muted);
+  border-radius: 6px;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.page-courses-workshops .modal__close:hover {
+  color: var(--color-text);
+  border-color: var(--color-primary);
+}
+
+
+/* ============================================================
+   FORM
+   ============================================================ */
+
+.page-courses-workshops .form-group {
+  margin-bottom: 16px;
+}
+
+.page-courses-workshops .form-group label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.page-courses-workshops .form-group input, .page-courses-workshops .form-group textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-radius: 7px;
+  padding: 10px 11px;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.page-courses-workshops .form-group input:focus, .page-courses-workshops .form-group textarea:focus {
+  border-color: var(--color-primary);
+}
+
+.page-courses-workshops .form-group textarea {
+  resize: vertical;
+  min-height: 110px;
+}
+
+
+/* ============================================================
+   MODAL ACTIONS
+   ============================================================ */
+
+.page-courses-workshops .modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+
+/* ============================================================
+   BUTTONS
+   ============================================================ */
+
+.page-courses-workshops .action-btn {
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: #fff;
+  border-radius: 7px;
+  padding: 9px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+
+.page-courses-workshops .action-btn:hover {
+  opacity: 0.9;
+}
+
+.page-courses-workshops .action-btn:active {
+  transform: translateY(1px);
+}
+
+.page-courses-workshops .action-btn--secondary {
+  background: transparent;
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+.page-courses-workshops .action-btn--secondary:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+
+/* ============================================================
+   RESPONSIVE — COURSES
+   ============================================================ */
+
+@media (max-width: 1000px) {
+
+  .page-courses-workshops .courses-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+}
+
+
+/* ============================================================
+   RESPONSIVE — MOBILE
+   ============================================================ */
+
+@media (max-width: 700px) {
+
+  .page-courses-workshops .page-header {
+    flex-direction: column;
+  }
+
+  .page-courses-workshops .page-header .action-btn {
+    width: 100%;
+  }
+
+  .page-courses-workshops .section-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .page-courses-workshops .management-divider {
+    margin: 40px 0 28px;
+  }
+
+}
+
+
+@media (max-width: 560px) {
+
+  .page-courses-workshops .page-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .page-courses-workshops .page-toolbar input {
+    max-width: none;
+  }
+
+  .page-courses-workshops .courses-grid {
+    grid-template-columns: 1fr;
+  }
+
+}
+
+
+@media (max-width: 480px) {
+
+  .page-courses-workshops .modal {
+    padding: 10px;
+  }
+
+  .page-courses-workshops .modal__content {
+    padding: 18px;
+  }
+
+  .page-courses-workshops .modal__actions {
+    flex-direction: column-reverse;
+  }
+
+  .page-courses-workshops .modal__actions .action-btn {
+    width: 100%;
+  }
+
+  .page-courses-workshops .workshop-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .page-courses-workshops .table-action {
+    width: 100%;
+  }
+
+}
+
+
+/* Shared card refinements for courses and workshops */
+.page-courses-workshops .search-field { display: flex; align-items: center; gap: 9px; width: min(100%, 360px); padding: 0 12px; border: 1px solid var(--color-border); border-radius: 9px; background: var(--color-white); }
+.page-courses-workshops .search-field:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(241, 90, 10, .12); }
+.page-courses-workshops .search-field__icon { color: var(--color-text-muted); font-size: 22px; line-height: 1; }
+.page-courses-workshops .page-toolbar .search-field input { min-width: 0; max-width: none; width: 100%; padding: 11px 0; border: 0; outline: 0; background: transparent; box-shadow: none; }
+.page-courses-workshops .page-toolbar .search-field input:focus { border-color: transparent; }
+.page-courses-workshops .workshops-grid { margin-top: 4px; }
+.page-courses-workshops .course-card { box-shadow: 0 3px 12px rgba(31, 41, 55, .07); }
+.page-courses-workshops .course-card:hover { transform: translateY(-3px); box-shadow: 0 12px 25px rgba(31, 41, 55, .12); }
+.page-courses-workshops .course-card__body { display: flex; flex-direction: column; min-height: 210px; }
+.page-courses-workshops .course-card__meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; color: var(--color-text-muted); font-size: 11px; }
+.page-courses-workshops .level-pill { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 999px; color: var(--color-primary-hover); background: var(--color-primary-soft); font-size: 10px; font-weight: 700; }
+.page-courses-workshops .course-card__description { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; min-height: 54px; margin: 0 0 12px; color: var(--color-text-muted); font-size: 12px; line-height: 1.5; }
+.page-courses-workshops .course-card__students { margin-top: auto; }
+.page-courses-workshops .course-card__footer { margin-top: 10px; }
+.page-courses-workshops .course-card__menu-dropdown button.danger { color: var(--color-danger); }
+.page-courses-workshops .course-card__menu-dropdown a:hover, .page-courses-workshops .course-card__menu-dropdown button:hover { background-color: var(--color-primary-soft); }
+.page-courses-workshops .grid-empty { grid-column: 1 / -1; padding: 28px; color: var(--color-text-muted); text-align: center; }
+.page-courses-workshops .workshop-count { padding: 7px 11px; border-radius: 999px; background: var(--color-primary-soft); color: var(--color-primary-hover); font-weight: 700; }
+.page-courses-workshops .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.page-courses-workshops .form-group select { width: 100%; box-sizing: border-box; border: 1px solid var(--color-border); background: var(--color-bg); color: var(--color-text); border-radius: 7px; padding: 10px 11px; font: inherit; font-size: 13px; }
+.page-courses-workshops .form-group select:focus { outline: none; border-color: var(--color-primary); }
+.page-courses-workshops .modal-open { overflow: hidden; }
+@media (max-width: 900px) { .page-courses-workshops .courses-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .page-courses-workshops .dashboard { width: calc(100% - 28px); margin: 24px auto; } .page-courses-workshops .courses-grid { grid-template-columns: 1fr; } .page-courses-workshops .page-header { align-items: stretch; flex-direction: column; } .page-courses-workshops .page-header .action-btn { align-self: flex-start; } .page-courses-workshops .form-row { grid-template-columns: 1fr; gap: 0; } .page-courses-workshops .course-card__image { height: 180px; } }

@@ -1,0 +1,747 @@
+/* ============================================================
+
+   WORKSHOP MANAGEMENT DETAILS
+
+   Page-specific styles only.
+
+   Layout shell comes from admin-layout.css.
+
+   ============================================================ */
+
+/* ============================================================
+
+   BACK LINK
+
+   ============================================================ */
+
+.page-workshop-details .back-link {
+  display: inline-block;
+
+  font-size: 13px;
+
+  color: var(--color-text-muted);
+
+  text-decoration: none;
+
+  margin-bottom: var(--space-sm);
+}
+
+.page-workshop-details .back-link:hover {
+  color: var(--color-primary);
+}
+
+/* ============================================================
+
+   GENERAL PANEL
+
+   ============================================================ */
+
+.page-workshop-details .dashboard {
+  box-sizing: border-box;
+  width: calc(100% - (var(--space-lg) + var(--space-lg)));
+  max-width: 1440px;
+  margin: var(--space-lg) auto;
+}
+
+.page-workshop-details .panel {
+  margin-top: var(--space-md);
+}
+
+/* ============================================================
+
+   WORKSHOP HEADER
+
+   ============================================================ */
+
+.page-workshop-details .workshop-header {
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: flex-start;
+
+  gap: 24px;
+
+  margin-top: 8px;
+}
+
+.page-workshop-details .workshop-header__content {
+  min-width: 0;
+}
+
+.page-workshop-details .workshop-header__content h1 {
+  margin-bottom: 8px;
+}
+
+.page-workshop-details .workshop-header__content p {
+  max-width: 720px;
+
+  color: var(--color-text-muted);
+
+  line-height: 1.6;
+}
+
+.page-workshop-details .workshop-header__actions {
+  display: flex;
+
+  gap: 8px;
+
+  flex-shrink: 0;
+}
+
+/* ============================================================
+
+   WORKSHOP INFO
+
+   ============================================================ */
+
+.page-workshop-details .workshop-info__grid {
+  display: grid;
+
+  grid-template-columns: repeat(2, minmax(180px, 1fr));
+
+  gap: 24px;
+
+  margin-top: 16px;
+}
+
+.page-workshop-details .info-item {
+  min-width: 0;
+}
+
+.page-workshop-details .info-label {
+  display: block;
+
+  font-size: 12px;
+
+  color: var(--color-text-muted);
+
+  text-transform: uppercase;
+
+  letter-spacing: 0.04em;
+}
+
+.page-workshop-details .workshop-info__grid p {
+  font-size: 15px;
+
+  color: var(--color-text);
+
+  margin: 5px 0 0;
+
+  font-weight: 600;
+}
+
+/* ============================================================
+
+   SESSIONS HEADER
+
+   ============================================================ */
+
+.page-workshop-details .workshop-sessions__header {
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: center;
+
+  gap: 16px;
+}
+
+.page-workshop-details .section-eyebrow {
+  display: block;
+
+  margin-bottom: 4px;
+
+  font-size: 11px;
+
+  font-weight: 700;
+
+  text-transform: uppercase;
+
+  letter-spacing: 0.06em;
+
+  color: var(--color-text-muted);
+}
+
+/* ============================================================
+
+   SESSIONS LIST
+
+   ============================================================ */
+
+.page-workshop-details .sessions-list {
+  list-style: decimal;
+
+  margin-top: 18px;
+
+  padding-left: 28px;
+}
+
+.page-workshop-details .session-item {
+  padding: 16px;
+
+  border: 1px solid var(--color-border);
+
+  border-radius: 8px;
+
+  margin-bottom: 12px;
+
+  border-left: 3px solid var(--color-workshops);
+
+  background: var(--color-surface);
+}
+
+.page-workshop-details .session-item__content {
+  min-width: 0;
+}
+
+.page-workshop-details .session-item__title {
+  font-size: 15px;
+
+  font-weight: 700;
+
+  margin: 0 0 7px;
+}
+
+.page-workshop-details .session-item__description {
+  font-size: 13px;
+
+  line-height: 1.5;
+
+  color: var(--color-text-muted);
+
+  margin: 0 0 10px;
+}
+
+.page-workshop-details .session-item__meta {
+  display: flex;
+
+  flex-wrap: wrap;
+
+  gap: 12px;
+
+  font-size: 12px;
+
+  color: var(--color-text-muted);
+
+  margin: 0;
+}
+
+.page-workshop-details .session-item__mode {
+  text-transform: uppercase;
+
+  font-weight: 600;
+
+  letter-spacing: 0.03em;
+
+  color: var(--color-workshops);
+}
+
+.page-workshop-details .session-item__materials {
+  margin-top: 10px;
+
+  font-size: 12px;
+
+  color: var(--color-text-muted);
+}
+
+.page-workshop-details .session-item__materials a {
+  color: var(--color-primary);
+
+  text-decoration: none;
+
+  font-weight: 600;
+}
+
+.page-workshop-details .session-item__materials a:hover {
+  text-decoration: underline;
+}
+
+/* ============================================================
+
+   SESSION ACTIONS
+
+   ============================================================ */
+
+.page-workshop-details .session-item__actions {
+  display: flex;
+
+  justify-content: flex-end;
+
+  gap: 8px;
+
+  margin-top: 14px;
+
+  padding-top: 12px;
+
+  border-top: 1px solid var(--color-border);
+}
+
+.page-workshop-details .session-action-btn {
+  border: 1px solid var(--color-border);
+
+  background: transparent;
+
+  color: var(--color-text);
+
+  border-radius: 6px;
+
+  padding: 6px 11px;
+
+  font-size: 12px;
+
+  cursor: pointer;
+}
+
+.page-workshop-details .session-action-btn:hover {
+  border-color: var(--color-primary);
+
+  color: var(--color-primary);
+}
+
+.page-workshop-details .session-action-btn--delete:hover {
+  border-color: #c94a4a;
+
+  color: #c94a4a;
+}
+
+/* ============================================================
+
+   EMPTY SESSIONS
+
+   ============================================================ */
+
+.page-workshop-details .session-item--empty {
+  list-style: none;
+
+  margin-left: -28px;
+
+  border-left: 1px solid var(--color-border);
+
+  color: var(--color-text-muted);
+
+  text-align: center;
+}
+
+.page-workshop-details .session-item--empty p {
+  margin: 0;
+
+  font-size: 13px;
+}
+
+/* ============================================================
+
+   CERTIFICATE
+
+   ============================================================ */
+
+.page-workshop-details .certificate-settings__header {
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: flex-start;
+
+  gap: 16px;
+}
+
+.page-workshop-details .certificate-settings > p {
+  max-width: 800px;
+
+  margin-top: 12px;
+
+  color: var(--color-text-muted);
+
+  line-height: 1.6;
+
+  font-size: 13px;
+}
+
+.page-workshop-details .status-badge {
+  display: inline-flex;
+
+  align-items: center;
+
+  padding: 5px 9px;
+
+  border-radius: 999px;
+
+  font-size: 11px;
+
+  font-weight: 700;
+
+  text-transform: uppercase;
+
+  letter-spacing: 0.04em;
+}
+
+.page-workshop-details .status-badge--enabled {
+  color: var(--color-workshops);
+
+  border: 1px solid var(--color-workshops);
+
+  background: transparent;
+}
+
+.page-workshop-details .certificate-settings__rule {
+  display: grid;
+
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  gap: 12px;
+
+  margin-top: 18px;
+}
+
+.page-workshop-details .certificate-rule {
+  padding: 13px 15px;
+
+  border: 1px solid var(--color-border);
+
+  border-radius: 8px;
+}
+
+.page-workshop-details .certificate-rule strong {
+  display: block;
+
+  font-size: 13px;
+
+  margin-bottom: 4px;
+}
+
+.page-workshop-details .certificate-rule span {
+  font-size: 12px;
+
+  color: var(--color-text-muted);
+
+  line-height: 1.5;
+}
+
+/* ============================================================
+
+   ACTION BUTTONS
+
+   ============================================================ */
+
+.page-workshop-details .action-btn {
+  border: 1px solid var(--color-primary);
+
+  background: var(--color-primary);
+
+  color: #fff;
+
+  border-radius: 7px;
+
+  padding: 9px 14px;
+
+  font-size: 12px;
+
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+
+.page-workshop-details .action-btn:hover {
+  opacity: 0.9;
+}
+
+.page-workshop-details .action-btn:active {
+  transform: translateY(1px);
+}
+
+.page-workshop-details .action-btn--secondary {
+  background: transparent;
+
+  color: var(--color-text);
+
+  border-color: var(--color-border);
+}
+
+.page-workshop-details .action-btn--secondary:hover {
+  border-color: var(--color-primary);
+
+  color: var(--color-primary);
+}
+
+.page-workshop-details .action-btn--danger {
+  background: transparent;
+
+  border-color: #c94a4a;
+
+  color: #c94a4a;
+}
+
+.page-workshop-details .action-btn--danger:hover {
+  background: #c94a4a;
+
+  color: #fff;
+}
+
+/* ============================================================
+
+   MODAL
+
+   ============================================================ */
+
+.page-workshop-details .modal {
+  position: fixed;
+
+  inset: 0;
+
+  z-index: 1000;
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  padding: 20px;
+}
+
+.page-workshop-details .modal[hidden] {
+  display: none;
+}
+
+.page-workshop-details .modal__overlay {
+  position: absolute;
+
+  inset: 0;
+
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.page-workshop-details .modal__content {
+  position: relative;
+
+  z-index: 1;
+
+  width: min(560px, 100%);
+
+  max-height: calc(100vh - 40px);
+
+  overflow-y: auto;
+
+  background: #fff;
+
+  border: 1px solid var(--color-border);
+
+  border-radius: 12px;
+
+  padding: 24px;
+
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+}
+
+/* ============================================================
+
+   MODAL HEADER
+
+   ============================================================ */
+
+.page-workshop-details .modal__header {
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: flex-start;
+
+  gap: 16px;
+
+  margin-bottom: 22px;
+}
+
+.page-workshop-details .modal__header h2 {
+  margin: 0;
+}
+
+.page-workshop-details .modal__close {
+  width: 32px;
+
+  height: 32px;
+
+  border: 1px solid var(--color-border);
+
+  background: transparent;
+
+  color: var(--color-text-muted);
+
+  border-radius: 6px;
+
+  font-size: 20px;
+
+  line-height: 1;
+
+  cursor: pointer;
+}
+
+.page-workshop-details .modal__close:hover {
+  color: var(--color-text);
+
+  border-color: var(--color-primary);
+}
+
+/* ============================================================
+
+   FORMS
+
+   ============================================================ */
+
+.page-workshop-details .form-group {
+  margin-bottom: 16px;
+}
+
+.page-workshop-details .form-group label {
+  display: block;
+
+  margin-bottom: 6px;
+
+  font-size: 12px;
+
+  font-weight: 600;
+
+  color: var(--color-text);
+}
+
+.page-workshop-details .form-group input, .page-workshop-details .form-group textarea, .page-workshop-details .form-group select {
+  width: 100%;
+
+  box-sizing: border-box;
+
+  border: 1px solid var(--color-border);
+
+  background: var(--color-surface);
+
+  color: var(--color-text);
+
+  border-radius: 7px;
+
+  padding: 10px 11px;
+
+  font: inherit;
+
+  font-size: 13px;
+
+  outline: none;
+}
+
+.page-workshop-details .form-group input:focus, .page-workshop-details .form-group textarea:focus, .page-workshop-details .form-group select:focus {
+  border-color: var(--color-primary);
+}
+
+.page-workshop-details .form-group textarea {
+  resize: vertical;
+
+  min-height: 100px;
+}
+
+.page-workshop-details .form-row {
+  display: grid;
+
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  gap: 12px;
+}
+
+/* ============================================================
+
+   MODAL ACTIONS
+
+   ============================================================ */
+
+.page-workshop-details .modal__actions {
+  display: flex;
+
+  justify-content: flex-end;
+
+  gap: 8px;
+
+  margin-top: 24px;
+
+  padding-top: 16px;
+
+  border-top: 1px solid var(--color-border);
+}
+
+/* ============================================================
+
+   MOBILE
+
+   ============================================================ */
+
+@media (max-width: 700px) {
+  .page-workshop-details .dashboard {
+    width: calc(100% - (var(--space-md) + var(--space-md)));
+    margin: var(--space-md) auto;
+  }
+
+  .page-workshop-details .workshop-header {
+    flex-direction: column;
+  }
+
+  .page-workshop-details .workshop-header__actions {
+    width: 100%;
+  }
+
+  .page-workshop-details .workshop-header__actions .action-btn {
+    flex: 1;
+  }
+
+  .page-workshop-details .workshop-info__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .page-workshop-details .certificate-settings__rule {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .page-workshop-details .workshop-sessions__header {
+    align-items: flex-start;
+
+    flex-direction: column;
+  }
+
+  .page-workshop-details .workshop-sessions__header .action-btn {
+    width: 100%;
+  }
+
+  .page-workshop-details .session-item__meta {
+    flex-direction: column;
+
+    gap: 5px;
+  }
+
+  .page-workshop-details .session-item__actions {
+    justify-content: stretch;
+  }
+
+  .page-workshop-details .session-action-btn {
+    flex: 1;
+  }
+
+  .page-workshop-details .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .page-workshop-details .modal {
+    padding: 10px;
+  }
+
+  .page-workshop-details .modal__content {
+    padding: 18px;
+  }
+
+  .page-workshop-details .modal__actions {
+    flex-direction: column-reverse;
+  }
+
+  .page-workshop-details .modal__actions .action-btn {
+    width: 100%;
+  }
+}
