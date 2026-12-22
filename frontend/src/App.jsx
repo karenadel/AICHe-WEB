@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext';
 import AuthPage from './pages/authen/AuthPage';
 import GuestHomePage from './pages/guest/GuestHomePage';
 import StudentHomePage from './pages/student/StudentHomePage';
+import MemberHomePage from './pages/member/MemberHomePage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import CoursesWorkshopsManagementPage from './pages/admin/CoursesWorkshopsManagementPage';
 import CourseDetailsPage from './pages/admin/CourseDetailsPage';
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="/auth" element={<AuthPage />} />
           <Route path="/guest" element={<GuestHomePage />} />
           <Route path="/student" element={<StudentHomePage />} />
+          <Route path="/member" element={<MemberHomePage />} />
           <Route path="/sessions" element={<SessionsPage />} />
 
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
