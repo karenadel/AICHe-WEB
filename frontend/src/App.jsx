@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import AuthPage from './pages/authen/AuthPage';
+import GuestHomePage from './pages/guest/GuestHomePage';
 import StudentHomePage from './pages/student/StudentHomePage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import CoursesWorkshopsManagementPage from './pages/admin/CoursesWorkshopsManagementPage';
@@ -16,8 +17,9 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Navigate to="/student" replace />} />
+          <Route path="/" element={<Navigate to="/guest" replace />} />
           <Route path="/auth" element={<AuthPage />} />
+          <Route path="/guest" element={<GuestHomePage />} />
           <Route path="/student" element={<StudentHomePage />} />
           <Route path="/sessions" element={<SessionsPage />} />
 
@@ -34,7 +36,7 @@ export default function App() {
           <Route path="/admin/attendance" element={<AttendancePage />} />
           <Route path="/admin/points" element={<PointsPage />} />
 
-          <Route path="*" element={<Navigate to="/student" replace />} />
+          <Route path="*" element={<Navigate to="/guest" replace />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

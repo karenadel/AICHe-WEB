@@ -1,0 +1,166 @@
+/* Scoped New Navbar (guest / student / member) from css/components/new_navbar.css */
+.new-navbar-scope {
+  --color-border: #E2DED4;
+  --color-text-muted: #6B6B6B;
+}
+
+.new-navbar-scope .navbar {
+  display: flex;
+  flex-wrap: nowrap;
+  background-color: var(--color-bg);
+  gap: 20px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px;
+  border-bottom: 1px solid var(--color-border);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.new-navbar-scope .main-nav a {
+  display: inline-block;
+  position: relative;
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 500;
+  padding: 8px 12px;
+  border-radius: 8px;
+  transition: color 0.1s ease, transform 0.2s ease;
+  z-index: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.new-navbar-scope .main-nav a:hover {
+  color: var(--color-primary);
+  transform: translateY(-2px);
+}
+
+.new-navbar-scope .main-nav a.active {
+  background-color: var(--color-primary) !important;
+  color: var(--color-white) !important;
+}
+
+.new-navbar-scope .main-nav {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  position: relative;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.new-navbar-scope .user-nav {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.new-navbar-scope .brand img {
+  width: 70px;
+  height: 65px;
+  transform: translateY(-6px);
+  transition: transform 0.7s ease;
+}
+
+.new-navbar-scope .nav-pill {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 70px;
+  height: 40px;
+  background-color: var(--color-primary);
+  border-radius: 8px;
+  z-index: 0;
+  transform: translateY(-50%);
+  transition: left 0.3s ease-in-out, width 0.3s ease-in-out;
+}
+
+.new-navbar-scope .main-nav li {
+  position: relative;
+  z-index: 1;
+}
+
+.new-navbar-scope .user-nav a {
+  display: inline-block;
+  padding: 8px 14px;
+  border-radius: 8px;
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.new-navbar-scope .user-nav a.active {
+  background-color: #f97316 !important;
+  color: inherit !important;
+  border-color: #f97316 !important;
+}
+
+.new-navbar-scope .user-nav a:hover {
+  background-color: var(--color-primary);
+  color: var(--color-white);
+  transform: translateY(-2px);
+}
+
+.new-navbar-scope .user-nav li:last-child a {
+  opacity: 0.75;
+}
+
+.new-navbar-scope .user-nav li:last-child a:hover {
+  opacity: 1;
+  transform: translateY(-2px);
+}
+
+.new-navbar-scope .user-nav li:first-child a {
+  border: 1px solid var(--color-border);
+}
+
+.new-navbar-scope .user-nav li:last-child a {
+  border: 1px solid var(--color-primary);
+}
+
+.new-navbar-scope .brand {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transition: transform 0.3s ease;
+}
+
+.new-navbar-scope .brand span {
+  transition: transform 0.6s ease;
+}
+
+.new-navbar-scope .brand:hover {
+  transform: scale(1.02);
+}
+
+.new-navbar-scope .brand.swap img {
+  transform: translateX(125px) translateY(-6px);
+}
+
+.new-navbar-scope .brand.swap .brand-name {
+  transform: translateX(-90px);
+}
+
+.new-navbar-scope .brand-divider {
+  width: 2px;
+  height: 55px;
+  background-color: var(--color-primary);
+  margin: 0 8px;
+  transition: transform 0.9s ease;
+}
+
+.new-navbar-scope .brand-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-primary);
+  transition: transform 0.9s ease;
+}
+
+.new-navbar-scope .brand.swap .brand-divider {
+  transform: translateX(30px);
+}

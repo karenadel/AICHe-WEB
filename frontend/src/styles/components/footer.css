@@ -1,0 +1,102 @@
+/* Scoped Site Footer from css/components/footer.css */
+.site-footer-scope .site-footer {
+  background: var(--color-text);
+  color: #f7f4ed;
+  padding: 8px clamp(22px, 4vw, 54px) 4px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.site-footer-scope .footer-main {
+  display: grid;
+  grid-template-columns: 1.25fr 0.85fr 1fr 1fr;
+  gap: 36px;
+}
+
+.site-footer-scope .footer-brand img {
+  width: 200px;
+  height: 70px;
+  background: linear-gradient(105deg, var(--color-bg), var(--color-medium-grey));
+  border-radius: 16px;
+}
+
+.site-footer-scope .site-footer .footer-main {
+  padding-block: 20px 12px;
+  padding-left: 80px;
+  padding-right: 80px;
+}
+
+.site-footer-scope .site-footer .footer-bottom {
+  padding-block: 8px 10px;
+  padding-left: 80px;
+  padding-right: 80px;
+}
+
+.site-footer-scope .footer-brand p {
+  font-size: 15px;
+  color: #d3d5cf;
+  font-weight: 700;
+}
+
+.site-footer-scope .site-footer h3 {
+  font-size: 11px;
+  margin: 3px 0 12px;
+}
+
+.site-footer-scope .footer-links h3,
+.site-footer-scope .footer-contact h3 {
+  color: var(--color-yellow);
+  font-size: 14px;
+}
+
+.site-footer-scope .footer-links,
+.site-footer-scope .footer-contact {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.site-footer-scope .footer-links a,
+.site-footer-scope .footer-contact a,
+.site-footer-scope .footer-contact p {
+  font-size: 12px;
+  color: #d3d5cf;
+  margin: 0;
+}
+
+.site-footer-scope .social-links {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.site-footer-scope .social-links .insta {
+  margin-top: 2px;
+}
+
+.site-footer-scope .social-links a {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.site-footer-scope .footer-main blockquote {
+  margin: 0;
+  color: #e0e1dc;
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.7;
+}
+
+.site-footer-scope .footer-bottom {
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: #bfc2bb;
+  font-size: 15px;
+}
+
+.site-footer-scope .footer-bottom a {
+  color: var(--color-yellow);
+}

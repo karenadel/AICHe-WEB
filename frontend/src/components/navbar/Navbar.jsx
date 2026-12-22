@@ -2,10 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { navLinksByRole, userNavLinksByRole } from '../../services/authService';
+import '../../styles/components/new-navbar.css';
 
-function getRouteActiveIndex(pathname, links) {
+function getUserActiveIndex(pathname, userLinks) {
+  return userLinks.findIndex((item) => {
+    if (!item.to || item.to === '#' || item.to === '/auth') return false;
+    return pathname === item.to;
+  });
+}
+
+function getRouteActiveIndex(pathname, links, exact = false) {
   const matched = links.findIndex((item) => {
-    if (item.to === '#') return false;
+    if (!item.to || item.to === '#') return false;
+    if (exact) return pathname === item.to;
     if (pathname.startsWith(item.to)) return true;
     if (item.to === '/admin/sessions' && pathname === '/sessions') return true;
     return false;
@@ -13,27 +22,45 @@ function getRouteActiveIndex(pathname, links) {
   return matched >= 0 ? matched : 0;
 }
 
-export default function Navbar() {
+export default function Navbar({ role, variant }) {
   const { navRole } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
-  const currentMainLinks = navLinksByRole[navRole] || navLinksByRole.admin;
-  const currentUserLinks = userNavLinksByRole[navRole] || userNavLinksByRole.admin;
+  const effectiveRole = role || navRole;
+  const isNewVariant = variant === 'new' || Boolean(role);
+
+  const currentMainLinks = navLinksByRole[effectiveRole] || navLinksByRole.admin;
+  const currentUserLinks = userNavLinksByRole[effectiveRole] || userNavLinksByRole.admin;
 
   const [brandSwapped, setBrandSwapped] = useState(false);
+  const [activeUserIndex, setActiveUserIndex] = useState(() =>
+    isNewVariant ? getUserActiveIndex(location.pathname, currentUserLinks) : -1,
+  );
   const [activeIndex, setActiveIndex] = useState(() =>
-    getRouteActiveIndex(location.pathname, currentMainLinks),
+    getRouteActiveIndex(location.pathname, currentMainLinks, isNewVariant),
   );
   const [pillStyle, setPillStyle] = useState({ left: 0, width: 70 });
 
   const linkRefs = useRef([]);
 
   useEffect(() => {
-    setActiveIndex(getRouteActiveIndex(location.pathname, currentMainLinks));
-  }, [location.pathname, currentMainLinks]);
+    if (isNewVariant) {
+      const userIdx = getUserActiveIndex(location.pathname, currentUserLinks);
+      setActiveUserIndex(userIdx);
+      if (userIdx >= 0) {
+        setActiveIndex(-1);
+      } else {
+        setActiveIndex(getRouteActiveIndex(location.pathname, currentMainLinks, true));
+      }
+    } else {
+      setActiveUserIndex(-1);
+      setActiveIndex(getRouteActiveIndex(location.pathname, currentMainLinks, false));
+    }
+  }, [location.pathname, currentMainLinks, currentUserLinks, isNewVariant]);
 
   const updatePill = (index) => {
+    if (index < 0) return;
     const linkEl = linkRefs.current[index];
     if (linkEl && linkEl.parentElement) {
       setPillStyle({
@@ -60,21 +87,28 @@ export default function Navbar() {
 
   const handleMainNavClick = (event, item, index) => {
     event.preventDefault();
+    setActiveUserIndex(-1);
     setActiveIndex(index);
     if (item.to && item.to !== '#') {
       navigate(item.to);
     }
   };
 
-  const handleUserNavClick = (event, item) => {
+  const handleUserNavClick = (event, item, index) => {
     event.preventDefault();
+    if (isNewVariant) {
+      setActiveIndex(-1);
+      setActiveUserIndex(index);
+    }
     if (item.to && item.to !== '#') {
       navigate(item.to);
     }
   };
 
+  const hidePill = isNewVariant && activeUserIndex >= 0;
+
   return (
-    <header>
+    <header className={isNewVariant ? 'new-navbar-scope' : undefined}>
       <nav className="navbar">
         <a
           href="#"
@@ -92,6 +126,7 @@ export default function Navbar() {
             style={{
               left: `${pillStyle.left}px`,
               width: `${pillStyle.width}px`,
+              display: hidePill ? 'none' : 'block',
             }}
           ></span>
           {currentMainLinks.map((item, index) => (
@@ -111,11 +146,12 @@ export default function Navbar() {
         </ul>
 
         <ul className="user-nav">
-          {currentUserLinks.map((item) => (
+          {currentUserLinks.map((item, index) => (
             <li key={item.text}>
               <a
                 href={item.to}
-                onClick={(event) => handleUserNavClick(event, item)}
+                className={activeUserIndex === index ? 'active' : undefined}
+                onClick={(event) => handleUserNavClick(event, item, index)}
               >
                 {item.text}
               </a>

@@ -84,20 +84,27 @@ export const commonNavLinks = [
 
 export const navLinksByRole = {
   guest: [
-    ...commonNavLinks,
+    { text: 'Home', to: '/guest' },
+    { text: 'Workshops & Courses', to: '#' },
+    { text: 'Events & Site Visits', to: '#' },
     { text: 'About', to: '#' },
     { text: 'Team', to: '#' },
     { text: 'Contact Us', to: '#' },
   ],
   student: [
-    ...commonNavLinks,
+    { text: 'Home', to: '/student' },
+    { text: 'Workshops & Courses', to: '#' },
+    { text: 'Events & Site Visits', to: '#' },
     { text: 'About', to: '#' },
     { text: 'Team', to: '#' },
     { text: 'Contact Us', to: '#' },
   ],
   member: [
-    ...commonNavLinks,
-    { text: 'Sessions', to: '/admin/sessions' },
+    { text: 'Home', to: '/member' },
+    { text: 'Workshops & Courses', to: '#' },
+    { text: 'Events & Site Visits', to: '#' },
+    { text: 'Sessions', to: '/sessions' },
+    { text: 'Database', to: '#' },
     { text: 'About', to: '#' },
     { text: 'Team', to: '#' },
     { text: 'Contact Us', to: '#' },
@@ -118,11 +125,11 @@ export const userNavLinksByRole = {
     { text: 'Sign Up', to: '/auth?mode=signup' },
   ],
   student: [
-    { text: 'Profile', to: '#' },
+    { text: 'Profile', to: '/student/profile' },
     { text: 'Logout', to: '/auth' },
   ],
   member: [
-    { text: 'Profile', to: '#' },
+    { text: 'Profile', to: '/member/profile' },
     { text: 'Logout', to: '/auth' },
   ],
   admin: [
