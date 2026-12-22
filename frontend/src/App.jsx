@@ -5,6 +5,7 @@ import GuestHomePage from './pages/guest/GuestHomePage';
 import StudentHomePage from './pages/student/StudentHomePage';
 import StudentProfilePage from './pages/student/StudentProfilePage';
 import MemberHomePage from './pages/member/MemberHomePage';
+import MemberProfilePage from './pages/member/MemberProfilePage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import CoursesWorkshopsManagementPage from './pages/admin/CoursesWorkshopsManagementPage';
 import CourseDetailsPage from './pages/admin/CourseDetailsPage';
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="/student" element={<StudentHomePage />} />
           <Route path="/student/profile" element={<StudentProfilePage />} />
           <Route path="/member" element={<MemberHomePage />} />
+          <Route path="/member/profile" element={<MemberProfilePage />} />
           <Route path="/sessions" element={<SessionsPage />} />
 
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
