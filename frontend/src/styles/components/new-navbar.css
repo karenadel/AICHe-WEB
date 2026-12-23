@@ -164,3 +164,87 @@
 .new-navbar-scope .brand.swap .brand-divider {
   transform: translateX(30px);
 }
+
+/* Responsive navbar: wrap instead of clipping links on smaller screens */
+@media (max-width: 1460px) {
+  .new-navbar-scope .navbar {
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    padding: 10px 14px;
+  }
+
+  .new-navbar-scope .brand {
+    order: 1;
+    flex-shrink: 0;
+  }
+
+  .new-navbar-scope .user-nav {
+    order: 2;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  .new-navbar-scope .main-nav {
+    order: 3;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px 6px;
+    width: 100%;
+    white-space: normal;
+  }
+
+  .new-navbar-scope .nav-pill {
+    display: none !important;
+  }
+
+  .new-navbar-scope .main-nav a {
+    padding: 7px 10px;
+    font-size: 14px;
+  }
+
+  .new-navbar-scope .user-nav a {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 560px) {
+  .new-navbar-scope .navbar {
+    gap: 8px 10px;
+    padding: 8px 10px;
+  }
+
+  .new-navbar-scope .brand img {
+    width: 54px;
+    height: 50px;
+  }
+
+  .new-navbar-scope .brand-divider {
+    height: 42px;
+    margin: 0 4px;
+  }
+
+  .new-navbar-scope .brand-name {
+    font-size: 14px;
+  }
+
+  .new-navbar-scope .brand.swap img,
+  .new-navbar-scope .brand.swap .brand-name,
+  .new-navbar-scope .brand.swap .brand-divider {
+    transform: none;
+  }
+
+  .new-navbar-scope .main-nav {
+    gap: 4px;
+  }
+
+  .new-navbar-scope .main-nav a {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+
+  .new-navbar-scope .user-nav a {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+}

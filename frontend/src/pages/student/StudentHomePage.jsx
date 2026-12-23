@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import Navbar from '../../components/navbar/Navbar';
 import Footer from '../../components/footer/Footer';
 import { useAuth } from '../../context/AuthContext';
@@ -67,9 +68,9 @@ export default function StudentHomePage() {
               <h2>
                 <i className="fa-solid fa-book-open"></i> Enrolled Courses
               </h2>
-              <a href="#" onClick={(e) => e.preventDefault()}>
+              <Link to="/workshops-courses">
                 View All <i className="fa-solid fa-arrow-right"></i>
-              </a>
+              </Link>
             </div>
             <div className="courses">
               {enrolledCourses.map((course) => (
@@ -99,9 +100,9 @@ export default function StudentHomePage() {
               <h2>
                 <i className="fa-regular fa-calendar-days"></i> Upcoming Events
               </h2>
-              <a href="#" onClick={(e) => e.preventDefault()}>
+              <Link to="/events">
                 View All <i className="fa-solid fa-arrow-right"></i>
-              </a>
+              </Link>
             </div>
             <div className="events">
               {upcomingEvents.map((ev) => (
@@ -131,9 +132,9 @@ export default function StudentHomePage() {
               <h2>
                 <i className="fa-solid fa-people-group"></i> Upcoming Workshops
               </h2>
-              <a href="#" onClick={(e) => e.preventDefault()}>
+              <Link to="/workshops-courses">
                 View All <i className="fa-solid fa-arrow-right"></i>
-              </a>
+              </Link>
             </div>
             <div className="events workshop-list">
               {upcomingWorkshops.map((ws) => (

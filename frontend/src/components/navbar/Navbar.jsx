@@ -98,7 +98,7 @@ export default function Navbar({ role, variant }) {
     event.preventDefault();
     if (item.action === 'logout') {
       logout();
-      navigate('/auth');
+      window.location.replace('/guest');
       return;
     }
     if (isNewVariant) {

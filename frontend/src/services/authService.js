@@ -5,46 +5,46 @@
 
 export const commonNavLinks = [
   { text: 'Home', to: '/guest' },
-  { text: 'Workshops & Courses', to: '#' },
-  { text: 'Events & Site Visits', to: '#' },
+  { text: 'Workshops & Courses', to: '/workshops-courses' },
+  { text: 'Events & Site Visits', to: '/events' },
 ];
 
 export const navLinksByRole = {
   guest: [
     { text: 'Home', to: '/guest' },
-    { text: 'Workshops & Courses', to: '#' },
-    { text: 'Events & Site Visits', to: '#' },
-    { text: 'About', to: '#' },
-    { text: 'Team', to: '#' },
-    { text: 'Contact Us', to: '#' },
+    { text: 'Workshops & Courses', to: '/workshops-courses' },
+    { text: 'Events & Site Visits', to: '/events' },
+    { text: 'About', to: '/about' },
+    { text: 'Team', to: '/team' },
+    { text: 'Contact Us', to: '/contact' },
   ],
   student: [
     { text: 'Home', to: '/student' },
-    { text: 'Workshops & Courses', to: '#' },
-    { text: 'Events & Site Visits', to: '#' },
-    { text: 'About', to: '#' },
-    { text: 'Team', to: '#' },
-    { text: 'Contact Us', to: '#' },
+    { text: 'Workshops & Courses', to: '/workshops-courses' },
+    { text: 'Events & Site Visits', to: '/events' },
+    { text: 'About', to: '/about' },
+    { text: 'Team', to: '/team' },
+    { text: 'Contact Us', to: '/contact' },
   ],
   member: [
     { text: 'Home', to: '/member' },
-    { text: 'Workshops & Courses', to: '#' },
-    { text: 'Events & Site Visits', to: '#' },
+    { text: 'Workshops & Courses', to: '/workshops-courses' },
+    { text: 'Events & Site Visits', to: '/events' },
     { text: 'Sessions', to: '/sessions' },
-    { text: 'Database', to: '#' },
-    { text: 'About', to: '#' },
-    { text: 'Team', to: '#' },
-    { text: 'Contact Us', to: '#' },
+    { text: 'Database', to: '/database' },
+    { text: 'About', to: '/about' },
+    { text: 'Team', to: '/team' },
+    { text: 'Contact Us', to: '/contact' },
   ],
   admin: [
     { text: 'Home', to: '/admin/dashboard' },
     { text: 'Workshops & Courses', to: '/admin/courses-workshops' },
-    { text: 'Events & Site Visits', to: '#' },
+    { text: 'Events & Site Visits', to: '/events' },
     { text: 'Sessions', to: '/admin/sessions' },
-    { text: 'Database', to: '#' },
-    { text: 'About', to: '#' },
-    { text: 'Team', to: '#' },
-    { text: 'Contact Us', to: '#' },
+    { text: 'Database', to: '/database' },
+    { text: 'About', to: '/about' },
+    { text: 'Team', to: '/team' },
+    { text: 'Contact Us', to: '/contact' },
   ],
 };
 
@@ -55,38 +55,38 @@ export const userNavLinksByRole = {
   ],
   student: [
     { text: 'Profile', to: '/student/profile' },
-    { text: 'Logout', to: '/auth', action: 'logout' },
+    { text: 'Logout', to: '/guest', action: 'logout' },
   ],
   member: [
     { text: 'Profile', to: '/member/profile' },
-    { text: 'Logout', to: '/auth', action: 'logout' },
+    { text: 'Logout', to: '/guest', action: 'logout' },
   ],
   admin: [
     { text: 'Dashboard', to: '/admin/dashboard' },
-    { text: 'Logout', to: '/auth', action: 'logout' },
+    { text: 'Logout', to: '/guest', action: 'logout' },
   ],
 };
 
 export const managementConfig = [
   { key: 'view_courses', label: 'Courses', to: '/admin/courses-workshops' },
   { key: 'view_workshops', label: 'Workshops', to: '/admin/courses-workshops' },
-  { keys: ['view_events', 'view_site_visits'], label: 'Events & Site Visits', to: '#' },
+  { keys: ['view_events', 'view_site_visits'], label: 'Events & Site Visits', to: '/events' },
   { key: 'view_sessions', label: 'Sessions', to: '/admin/sessions' },
-  { key: 'view_database', label: 'Database', to: '#' },
-  { key: 'view_users', label: 'Users', to: '#' },
+  { key: 'view_database', label: 'Database', to: '/database' },
+  { key: 'view_users', label: 'Users', to: '/admin/users' },
   { key: 'view_student_progress', label: 'Student Progress', to: '#' },
   { key: 'view_member_progress', label: 'Member Progress', to: '/admin/member-progress' },
   { key: 'view_attendance', label: 'Attendance', to: '/admin/attendance' },
   { key: 'view_points', label: 'Points', to: '/admin/points' },
   { key: 'view_feedback', label: 'Feedback Reports', to: '#' },
-  { key: 'view_access_control', label: 'Access Control', to: '#' },
+  { key: 'view_access_control', label: 'Access Control', to: '/admin/access' },
 ];
 
 export const quickActionsConfig = [
   { key: 'add_course', label: 'Add Course', to: '/admin/courses-workshops' },
   { key: 'add_workshop', label: 'Add Workshop', to: '/admin/courses-workshops' },
-  { key: 'add_event', label: 'Add Event', to: '#' },
-  { key: 'add_site_visit', label: 'Add Site Visit', to: '#' },
+  { key: 'add_event', label: 'Add Event', to: '/events' },
+  { key: 'add_site_visit', label: 'Add Site Visit', to: '/events' },
   { key: 'add_session', label: 'Add Session', to: '/admin/sessions' },
   { key: 'add_task', label: 'Add Task', to: '/admin/sessions' },
 ];

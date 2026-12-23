@@ -34,18 +34,18 @@ export default function Footer({
           <div className="footer-links">
             <h3>Quick Links</h3>
             <Link to={homeTo}>Home</Link>
-            <a href="#" onClick={(e) => e.preventDefault()}>
+            <Link to="/workshops-courses">
               Courses &amp; Workshops
-            </a>
-            <a href="#" onClick={(e) => e.preventDefault()}>
+            </Link>
+            <Link to="/events">
               Events &amp; Site Visits
-            </a>
-            <a href="#" onClick={(e) => e.preventDefault()}>
+            </Link>
+            <Link to="/about">
               About
-            </a>
-            <a href="#" onClick={(e) => e.preventDefault()}>
+            </Link>
+            <Link to="/team">
               Team
-            </a>
+            </Link>
           </div>
 
           <div className="footer-contact">

@@ -3,10 +3,14 @@
   --color-primary: #F15A0A;       /* AICHE Orange 500 */
   --color-primary-hover: #D84300; /* Orange 600 */
   --color-primary-soft: #FFF0E4;  /* Orange 50/100 blend */
+  --color-primary-tint: #FFF4E6;  /* Very light orange section tint */
+  --color-primary-tint-strong: #FFE0C2;
+  --color-primary-tint-deep: #FFB380;
   --color-secondary: #FFC107;     /* AICHE Yellow */
   --color-secondary-soft: #FFF3B0;
+  --color-secondary-tint: #FFFBE6; /* Very light yellow section tint */
 
-  --color-bg: #F3F4F6;             /* Light Gray */
+  --color-bg: #FFFBF7;             /* Warm White */
   --color-surface: #FFFFFF;
   --color-white: #FFFFFF;
   --color-dark: #1F2937;           /* Dark Gray */
@@ -30,6 +34,13 @@
   --color-navy: #1E3A8A;
   --color-purple: #7C3AED;
   --color-danger: #C62828;
+
+  /* Supporting soft tints */
+  --color-blue-soft: #E5F0FF;
+  --color-teal-soft: #E0F5F1;
+  --color-green-soft: #E5F6EA;
+  --color-green-border: #BFE7CB;
+  --color-purple-soft: #F3EEFF;
 
   /* Status colors */
   --color-completed: #E5F6EA;

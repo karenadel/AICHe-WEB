@@ -116,9 +116,9 @@ export default function GuestHomePage() {
               <h2>Featured Courses &amp; Workshops</h2>
               <p>Build skills that make a difference.</p>
             </div>
-            <a className="text-link" href="#" onClick={(e) => e.preventDefault()}>
+            <Link className="text-link" to="/workshops-courses">
               View All
-            </a>
+            </Link>
           </div>
           <div className="feature-grid">
             {guestFeaturedItems.map((item) => (
@@ -149,9 +149,9 @@ export default function GuestHomePage() {
                 <h2>Upcoming Events &amp; Site Visits</h2>
                 <p>Stay connected with our upcoming activities.</p>
               </div>
-              <a className="text-link" href="#" onClick={(e) => e.preventDefault()}>
+              <Link className="text-link" to="/events">
                 View All
-              </a>
+              </Link>
             </div>
             <div className="events-grid">
               {guestUpcomingEvents.map((ev) => (

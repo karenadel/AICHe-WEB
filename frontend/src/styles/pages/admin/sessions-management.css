@@ -14,7 +14,7 @@
   --aiche-shadow: 0 8px 28px rgba(31, 41, 55, .06);
 }
 .page-sessions, .page-sessions * { box-sizing: border-box; }
-.page-sessions { margin: 0; background: #F8F9FB; color: var(--aiche-dark); font-family: Inter, Arial, sans-serif; }
+.page-sessions { margin: 0; background: #FFFBF7; color: var(--aiche-dark); font-family: Inter, Arial, sans-serif; }
 .page-sessions button, .page-sessions input, .page-sessions textarea { font: inherit; }
 .page-sessions button { cursor: pointer; }
 .page-sessions [hidden] { display: none !important; }
@@ -210,4 +210,4 @@
 }
 
 
-.page-sessions { min-height: 100vh; background: #F8F9FB; color: var(--aiche-dark); font-family: Inter, Arial, sans-serif; }
+.page-sessions { min-height: 100vh; background: #FFFBF7; color: var(--aiche-dark); font-family: Inter, Arial, sans-serif; }

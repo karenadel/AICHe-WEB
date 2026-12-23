@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { DEMO_PASSWORD, MOCK_USERS } from '../../services/mockUsers';
@@ -38,6 +38,7 @@ export default function AuthPage() {
   useDocumentTitle('LogIn-SignUp');
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const from = useLocation().state?.from;
   const { login, setCurrentUser } = useAuth();
 
   const initialMode = searchParams.get('mode') === 'signup' ? 'signup' : 'initial';
@@ -60,7 +61,7 @@ export default function AuthPage() {
       setLoginError(result.error);
       return;
     }
-    navigate(result.user.homeRoute || '/guest');
+    navigate(from || result.user.homeRoute || '/guest');
   };
 
   const handleDemoPick = (email) => {
@@ -90,7 +91,7 @@ export default function AuthPage() {
         'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=240&q=85',
       permissions: {},
     });
-    navigate('/student');
+    navigate(from || '/student');
   };
 
   const boxSwapClass =
