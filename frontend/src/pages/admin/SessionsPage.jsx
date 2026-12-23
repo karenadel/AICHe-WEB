@@ -4,15 +4,19 @@ import { useAuth } from '../../context/AuthContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useModalEscape } from '../../hooks/useModalEscape';
 import {
-  ATTENDANCE_POINTS,
   COMMITTEES,
-  ENGAGEMENT_POINTS,
+  ENGAGEMENT_STATUS_POINTS,
+  MEETING_ATTENDANCE_POINTS,
   STATUS_LABELS,
-  TASK_POINTS,
-  pointsForMember,
-  seedSessionItems,
-  seedSessionMembers,
-} from '../../services/sessionsService';
+  TASK_STATUS_POINTS,
+  calculateMemberPoints,
+  getMemberScoreForSession,
+  getMemberTaskStatus,
+  getSessionPointsForMember,
+  readChapterStore,
+  resetChapterStore,
+  saveChapterStore,
+} from '../../services/chapterStore';
 import '../../styles/pages/admin/sessions-management.css';
 
 function prettyDate(value) {
@@ -27,14 +31,20 @@ function prettyDate(value) {
 
 export default function SessionsPage() {
   useDocumentTitle('Sessions Management — AIChE Cairo');
-  const { sessionsUser } = useAuth();
+  const { currentUser, hasFullAccess, isQC } = useAuth();
 
-  const [items, setItems] = useState(seedSessionItems);
-  const [members, setMembers] = useState(seedSessionMembers);
+  const [store, setStore] = useState(() => readChapterStore());
   const [activeFilter, setActiveFilter] = useState('all');
   const [addMenuOpen, setAddMenuOpen] = useState(false);
 
-  // Editor Modal state
+  const isLeadership = hasFullAccess();
+  const qcUser = isQC();
+  const isMember = currentUser?.role === 'member';
+  const isCommitteeAdmin = currentUser?.role === 'committee_admin' && !qcUser;
+  const canScore = qcUser || isLeadership;
+  const canAddContent = isLeadership || isCommitteeAdmin;
+  const userCommittee = currentUser?.committee || 'Marketing';
+
   const [editorOpen, setEditorOpen] = useState(false);
   const fileInputRef = useRef(null);
   const [editorForm, setEditorForm] = useState({
@@ -43,16 +53,17 @@ export default function SessionsPage() {
     title: '',
     description: '',
     date: new Date().toISOString().slice(0, 10),
+    time: '10:00 AM',
     deadline: '',
+    sessionId: '',
     material: '',
     materialFileName: '',
     visibility: 'specific',
-    targetCommittees: [sessionsUser.committee],
-    owner: sessionsUser.committee,
+    targetCommittees: [userCommittee],
+    owner: userCommittee,
     status: 'Upcoming',
   });
 
-  // Details Modal state
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState(null);
   const [activeDetailTab, setActiveDetailTab] = useState('details');
@@ -60,17 +71,33 @@ export default function SessionsPage() {
   useModalEscape(editorOpen, () => setEditorOpen(false));
   useModalEscape(detailsOpen, () => setDetailsOpen(false));
 
-  const isQC = sessionsUser.role === 'QC Admin';
+  const allItems = [...(store.sessions || []), ...(store.tasks || [])];
 
-  const isVisibleToCurrentCommittee = (item) =>
-    isQC ||
-    item.visibility === 'public' ||
-    item.owner === sessionsUser.committee ||
-    (item.targetCommittees || []).includes(sessionsUser.committee);
+  const isVisibleToUser = (item) => {
+    if (isLeadership || qcUser) return true;
+    if (isCommitteeAdmin) {
+      return (
+        item.owner === userCommittee ||
+        (item.visibility === 'specific' &&
+          (item.targetCommittees || []).includes(userCommittee))
+      );
+    }
+    // Member: their committee + Public
+    return (
+      item.visibility === 'public' ||
+      item.owner === userCommittee ||
+      (item.targetCommittees || []).includes(userCommittee)
+    );
+  };
 
-  const canEdit = (item) => Boolean(item && (isQC || item.owner === sessionsUser.committee));
+  const canEditItem = (item) => {
+    if (!item) return false;
+    if (isLeadership) return true;
+    if (isCommitteeAdmin) return item.owner === userCommittee;
+    return false;
+  };
 
-  const visibleItems = items.filter(isVisibleToCurrentCommittee);
+  const visibleItems = allItems.filter(isVisibleToUser);
   const filteredItems =
     activeFilter === 'public'
       ? visibleItems.filter((item) => item.visibility === 'public')
@@ -78,8 +105,8 @@ export default function SessionsPage() {
         ? visibleItems.filter(
             (item) =>
               item.visibility === 'specific' &&
-              (item.owner === sessionsUser.committee ||
-                (item.targetCommittees || []).includes(sessionsUser.committee)),
+              (item.owner === userCommittee ||
+                (item.targetCommittees || []).includes(userCommittee)),
           )
         : visibleItems;
 
@@ -97,20 +124,23 @@ export default function SessionsPage() {
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
+    const defaultOwner = isLeadership ? item?.owner || COMMITTEES[0] : userCommittee;
     setEditorForm({
       id: item ? item.id : null,
       type: item ? item.type : type,
       title: item?.title || '',
       description: item?.description || '',
       date: item?.date || new Date().toISOString().slice(0, 10),
+      time: item?.time || '10:00 AM',
       deadline: item?.deadline || '',
+      sessionId: item?.sessionId || '',
       material: item?.material || '',
-      materialFileName: '',
+      materialFileName: item?.materialFileName || '',
       visibility: item?.visibility || 'specific',
       targetCommittees: item
         ? [...(item.targetCommittees || [])]
-        : [sessionsUser.committee],
-      owner: item?.owner || sessionsUser.committee,
+        : [defaultOwner],
+      owner: defaultOwner,
       status: item?.status || (type === 'task' ? 'Open' : 'Upcoming'),
     });
     setEditorOpen(true);
@@ -131,8 +161,8 @@ export default function SessionsPage() {
   const handleEditorSubmit = (event) => {
     event.preventDefault();
     const id = editorForm.id;
-    const existing = id ? items.find((item) => item.id === id) : null;
-    if (existing && !canEdit(existing)) {
+    const existing = id ? allItems.find((item) => item.id === id) : null;
+    if (existing && !canEditItem(existing)) {
       alert('You do not have permission to edit this content.');
       return;
     }
@@ -147,59 +177,120 @@ export default function SessionsPage() {
       return;
     }
 
+    const prefix = editorForm.type === 'session' ? 'sess' : 'task';
     const record = {
-      id: id || Math.max(0, ...items.map((item) => item.id)) + 1,
+      id: id || `${prefix}_${Date.now()}`,
       type: editorForm.type,
       title: editorForm.title.trim(),
       description: editorForm.description.trim(),
       date: editorForm.date,
+      time: editorForm.type === 'session' ? editorForm.time.trim() || '10:00 AM' : undefined,
       deadline: editorForm.type === 'task' ? editorForm.deadline : '',
+      sessionId: editorForm.type === 'task' ? editorForm.sessionId : undefined,
       material: editorForm.material.trim(),
       materialFileName: editorForm.materialFileName || '',
-      owner: existing?.owner || sessionsUser.committee,
+      owner: existing?.owner || editorForm.owner,
       visibility: editorForm.visibility,
       targetCommittees,
-      status:
-        existing?.status || (editorForm.type === 'task' ? 'Open' : 'Upcoming'),
+      status: editorForm.status || (editorForm.type === 'task' ? 'Open' : 'Upcoming'),
     };
 
-    if (existing) {
-      setItems((prev) => prev.map((item) => (item.id === id ? record : item)));
+    const nextStore = { ...store };
+    if (editorForm.type === 'session') {
+      const list = [...(store.sessions || [])];
+      const idx = list.findIndex((s) => s.id === record.id);
+      if (idx >= 0) list[idx] = record;
+      else list.unshift(record);
+      nextStore.sessions = list;
     } else {
-      setItems((prev) => [record, ...prev]);
+      const list = [...(store.tasks || [])];
+      const idx = list.findIndex((t) => t.id === record.id);
+      if (idx >= 0) list[idx] = record;
+      else list.unshift(record);
+      nextStore.tasks = list;
     }
+
+    saveChapterStore(nextStore);
+    setStore(nextStore);
     setEditorOpen(false);
   };
 
   const openDetails = (id) => {
-    setSelectedItemId(Number(id));
+    setSelectedItemId(id);
     setActiveDetailTab('details');
     setDetailsOpen(true);
   };
 
-  const selectedItem = items.find((entry) => entry.id === selectedItemId) || null;
-  const scoringTarget = selectedItem
+  const selectedItem = allItems.find((entry) => entry.id === selectedItemId) || null;
+  const linkedTasksForSelected =
+    selectedItem?.type === 'session'
+      ? (store.tasks || []).filter((t) => t.sessionId === selectedItem.id)
+      : selectedItem?.type === 'task'
+        ? [selectedItem]
+        : [];
+
+  const scoringTargetCommittees = selectedItem
     ? selectedItem.visibility === 'public'
       ? COMMITTEES
-      : selectedItem.targetCommittees
+      : selectedItem.targetCommittees?.length
+        ? selectedItem.targetCommittees
+        : [selectedItem.owner]
     : [];
-  const sessionMembers = members.filter((member) =>
-    scoringTarget.includes(member.committee),
-  );
 
-  const handleMemberScoreChange = (username, field, value) => {
-    if (!isQC) return;
-    setMembers((prev) =>
-      prev.map((member) =>
-        member.username === username
-          ? {
-              ...member,
-              [field]: field === 'bonus' ? Math.max(0, Number(value) || 0) : value,
-            }
-          : member,
-      ),
-    );
+  const sessionMembers = (store.members || []).filter((member) => {
+    if (isMember) {
+      return member.id === currentUser?.id;
+    }
+    return scoringTargetCommittees.includes(member.committee);
+  });
+
+  const updateSessionScore = (sessionId, memberId, patch) => {
+    if (!canScore) return;
+    const key = `${sessionId}:${memberId}`;
+    const existing = getMemberScoreForSession(store, sessionId, memberId);
+    const nextStore = {
+      ...store,
+      sessionScores: {
+        ...(store.sessionScores || {}),
+        [key]: {
+          ...existing,
+          ...patch,
+          updatedAt: new Date().toISOString().slice(0, 10),
+        },
+      },
+    };
+    saveChapterStore(nextStore);
+    setStore(nextStore);
   };
+
+  const updateTaskStatus = (taskId, memberId, status) => {
+    if (!canScore) return;
+    const key = `${taskId}:${memberId}`;
+    const nextStore = {
+      ...store,
+      taskStatuses: {
+        ...(store.taskStatuses || {}),
+        [key]: {
+          status,
+          updatedAt: new Date().toISOString().slice(0, 10),
+        },
+      },
+    };
+    saveChapterStore(nextStore);
+    setStore(nextStore);
+  };
+
+  const handleResetDemo = () => {
+    const fresh = resetChapterStore();
+    setStore(fresh);
+  };
+
+  const sessionTargetForScoring =
+    selectedItem?.type === 'session'
+      ? selectedItem
+      : selectedItem?.sessionId
+        ? (store.sessions || []).find((s) => s.id === selectedItem.sessionId) || null
+        : null;
 
   return (
     <div className="page-sessions">
@@ -208,29 +299,44 @@ export default function SessionsPage() {
       <main className="sessions-page">
         <section className="page-heading">
           <div>
-            <p className="eyebrow">ADMIN DASHBOARD / SESSIONS</p>
+            <p className="eyebrow">
+              {isMember ? 'MEMBER PORTAL / SESSIONS' : 'ADMIN DASHBOARD / SESSIONS'}
+            </p>
             <h1>Sessions Management</h1>
             <p className="page-subtitle">
               Manage sessions and tasks and member participation.
             </p>
           </div>
-          <div className="add-menu-wrap">
-            <button
-              className="button button-primary"
-              id="add-new-button"
-              type="button"
-              onClick={() => setAddMenuOpen((prev) => !prev)}
-            >
-              <span aria-hidden="true">＋</span> Add New
-            </button>
-            <div className="add-menu" id="add-menu" hidden={!addMenuOpen}>
-              <button type="button" onClick={() => openEditor('session')}>
-                ＋ Add Session
+          <div className="heading-actions">
+            {!isMember && (
+              <button
+                className="button button-quiet"
+                type="button"
+                onClick={handleResetDemo}
+              >
+                Reset demo data
               </button>
-              <button type="button" onClick={() => openEditor('task')}>
-                ＋ Add Task
-              </button>
-            </div>
+            )}
+            {canAddContent && (
+              <div className="add-menu-wrap">
+                <button
+                  className="button button-primary"
+                  id="add-new-button"
+                  type="button"
+                  onClick={() => setAddMenuOpen((prev) => !prev)}
+                >
+                  <span aria-hidden="true">＋</span> Add New
+                </button>
+                <div className="add-menu" id="add-menu" hidden={!addMenuOpen}>
+                  <button type="button" onClick={() => openEditor('session')}>
+                    ＋ Add Session
+                  </button>
+                  <button type="button" onClick={() => openEditor('task')}>
+                    ＋ Add Task
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
@@ -260,15 +366,17 @@ export default function SessionsPage() {
         <section className="list-section">
           <div className="section-heading">
             <div>
-              <h2>Your Sessions</h2>
-              <p>Browse sessions and tasks available to your committee.</p>
+              <h2>{isLeadership || qcUser ? 'All Sessions & Tasks' : 'Your Sessions'}</h2>
+              <p>Browse sessions and tasks available to your scope.</p>
             </div>
           </div>
           <div className="filter-row" role="tablist" aria-label="Filter sessions and tasks">
             {[
               { key: 'all', label: 'All' },
               { key: 'public', label: 'Public' },
-              { key: 'committee', label: 'My Committee' },
+              ...(!isLeadership && !qcUser
+                ? [{ key: 'committee', label: 'My Committee' }]
+                : []),
             ].map((tab) => {
               const isActive = activeFilter === tab.key;
               return (
@@ -298,12 +406,14 @@ export default function SessionsPage() {
                       {item.type === 'session' ? 'Session' : 'Task'}
                     </span>
                     <h3>{item.title}</h3>
+                    <span className="visibility-tag">{item.status}</span>
                   </div>
                   <p className="content-description">
                     {item.description || 'No description added yet.'}
                   </p>
                   <div className="content-meta">
                     <span>▦ {prettyDate(item.date)}</span>
+                    {item.type === 'session' && item.time && <span>◷ {item.time}</span>}
                     {item.type === 'task' && (
                       <span>◷ Deadline: {prettyDate(item.deadline)}</span>
                     )}
@@ -411,22 +521,76 @@ export default function SessionsPage() {
                   }
                 />
               </label>
-              <label
-                className="deadline-field"
-                id="deadline-field"
-                hidden={editorForm.type !== 'task'}
-              >
-                Task deadline{' '}
-                <input
-                  id="content-deadline"
-                  type="date"
-                  value={editorForm.deadline}
-                  onChange={(e) =>
-                    setEditorForm((prev) => ({ ...prev, deadline: e.target.value }))
-                  }
-                />
-              </label>
+              {editorForm.type === 'session' ? (
+                <label>
+                  Time{' '}
+                  <input
+                    type="text"
+                    placeholder="e.g. 10:00 AM"
+                    value={editorForm.time}
+                    onChange={(e) =>
+                      setEditorForm((prev) => ({ ...prev, time: e.target.value }))
+                    }
+                  />
+                </label>
+              ) : (
+                <label className="deadline-field" id="deadline-field">
+                  Task deadline{' '}
+                  <input
+                    id="content-deadline"
+                    type="date"
+                    value={editorForm.deadline}
+                    onChange={(e) =>
+                      setEditorForm((prev) => ({ ...prev, deadline: e.target.value }))
+                    }
+                  />
+                </label>
+              )}
             </div>
+
+            {editorForm.type === 'task' && (
+              <label>
+                Link to Session (optional){' '}
+                <select
+                  value={editorForm.sessionId}
+                  onChange={(e) =>
+                    setEditorForm((prev) => ({ ...prev, sessionId: e.target.value }))
+                  }
+                >
+                  <option value="">Standalone task (not linked)</option>
+                  {(store.sessions || [])
+                    .filter((s) => isLeadership || s.owner === userCommittee)
+                    .map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.title} ({s.owner})
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+
+            <label>
+              Status{' '}
+              <select
+                value={editorForm.status}
+                onChange={(e) =>
+                  setEditorForm((prev) => ({ ...prev, status: e.target.value }))
+                }
+              >
+                {editorForm.type === 'session' ? (
+                  <>
+                    <option value="Upcoming">Upcoming</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Completed">Completed</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="Open">Open</option>
+                    <option value="Completed">Completed</option>
+                  </>
+                )}
+              </select>
+            </label>
 
             <div className="materials-field">
               <label htmlFor="content-material">Materials link (optional)</label>
@@ -515,8 +679,7 @@ export default function SessionsPage() {
               </div>
             </fieldset>
             <p className="owner-note">
-              Created by: <strong id="owner-label">{editorForm.owner}</strong> (owner
-              committee is assigned from the signed-in account).
+              Created by: <strong id="owner-label">{editorForm.owner}</strong>
             </p>
             <div className="form-actions">
               <button
@@ -590,12 +753,8 @@ export default function SessionsPage() {
                   <p>{selectedItem.title}</p>
                 </div>
                 <div className="detail-field">
-                  <h3>Owner Committee</h3>
+                  <h3>Committee</h3>
                   <p>{selectedItem.owner}</p>
-                </div>
-                <div className="detail-field full">
-                  <h3>Description</h3>
-                  <p>{selectedItem.description || 'No description added.'}</p>
                 </div>
                 <div className="detail-field">
                   <h3>
@@ -603,12 +762,21 @@ export default function SessionsPage() {
                   </h3>
                   <p>{prettyDate(selectedItem.date)}</p>
                 </div>
-                {selectedItem.type === 'task' && (
+                {selectedItem.type === 'session' ? (
+                  <div className="detail-field">
+                    <h3>Time</h3>
+                    <p>{selectedItem.time || '—'}</p>
+                  </div>
+                ) : (
                   <div className="detail-field">
                     <h3>Deadline</h3>
                     <p>{prettyDate(selectedItem.deadline)}</p>
                   </div>
                 )}
+                <div className="detail-field">
+                  <h3>Status</h3>
+                  <p>{selectedItem.status}</p>
+                </div>
                 <div className="detail-field">
                   <h3>Visibility</h3>
                   <p>
@@ -617,6 +785,26 @@ export default function SessionsPage() {
                       : selectedItem.targetCommittees.join(', ') || selectedItem.owner}
                   </p>
                 </div>
+                <div className="detail-field full">
+                  <h3>Description</h3>
+                  <p>{selectedItem.description || 'No description added.'}</p>
+                </div>
+                {selectedItem.type === 'session' && (
+                  <div className="detail-field full">
+                    <h3>Tasks</h3>
+                    {linkedTasksForSelected.length > 0 ? (
+                      <ul className="linked-tasks-list">
+                        {linkedTasksForSelected.map((t) => (
+                          <li key={t.id}>
+                            <strong>{t.title}</strong> — Deadline: {prettyDate(t.deadline)} ({t.status})
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>No tasks linked to this session.</p>
+                    )}
+                  </div>
+                )}
                 <div className="detail-field full">
                   <h3>Materials</h3>
                   <div>
@@ -644,154 +832,208 @@ export default function SessionsPage() {
 
             <div id="scoring-panel" hidden={activeDetailTab !== 'scoring'}>
               <div className="scoring-notice" id="scoring-permission-note">
-                {isQC
-                  ? 'QC access: you can update scoring statuses and bonus points. The system calculates session points automatically.'
-                  : 'View-only mode: only QC can record Attendance, Task scoring, Engagement, and Bonus. Total Points are calculated automatically.'}
+                {canScore
+                  ? 'QC / Leadership access: record Attendance, Tasks, Engagement, and Bonus (+). All totals are calculated automatically.'
+                  : isMember
+                    ? 'Member view: showing your own recorded scores (read-only).'
+                    : 'View-only mode: only QC or Leadership can record Attendance, Task scoring, Engagement, and Bonus.'}
               </div>
               <div className="table-scroll">
                 <table className="scoring-table">
                   <thead>
                     <tr>
                       <th>Username</th>
-                      <th>Committee</th>
                       <th>Attendance</th>
                       <th>Tasks</th>
                       <th>Engagement</th>
                       <th>Bonus</th>
-                      <th>Session Points</th>
-                      <th>Total Points</th>
+                      <th>Total</th>
                     </tr>
                   </thead>
                   <tbody id="scoring-body">
                     {sessionMembers.length > 0 ? (
                       sessionMembers.map((member) => {
-                        const attPts = ATTENDANCE_POINTS[member.attendance] || 0;
-                        const taskPts = TASK_POINTS[member.tasks] || 0;
-                        const engPts = ENGAGEMENT_POINTS[member.engagement] || 0;
-                        const sessPts = pointsForMember(member);
+                        const sessScore = sessionTargetForScoring
+                          ? getMemberScoreForSession(
+                              store,
+                              sessionTargetForScoring.id,
+                              member.id,
+                            )
+                          : { attendance: '', engagement: '', bonus: 0 };
+
+                        const attPts =
+                          MEETING_ATTENDANCE_POINTS[sessScore.attendance] || 0;
+                        const engPts =
+                          ENGAGEMENT_STATUS_POINTS[sessScore.engagement] || 0;
+                        const sessionPts = sessionTargetForScoring
+                          ? getSessionPointsForMember(
+                              store,
+                              sessionTargetForScoring,
+                              member.id,
+                            )
+                          : 0;
+                        const memberTotal = calculateMemberPoints(store, member.id).total;
+
                         return (
-                          <tr key={member.username}>
+                          <tr key={member.id}>
                             <td>
                               <strong>{member.name}</strong>
                               <br />
-                              <small>@{member.username}</small>
-                            </td>
-                            <td>{member.committee}</td>
-                            <td>
-                              {isQC ? (
-                                <select
-                                  value={member.attendance}
-                                  onChange={(e) =>
-                                    handleMemberScoreChange(
-                                      member.username,
-                                      'attendance',
-                                      e.target.value,
-                                    )
-                                  }
-                                >
-                                  {Object.keys(ATTENDANCE_POINTS).map((option) => (
-                                    <option key={option} value={option}>
-                                      {STATUS_LABELS[option] || option}
-                                    </option>
-                                  ))}
-                                </select>
-                              ) : (
-                                <span>
-                                  {STATUS_LABELS[member.attendance] || member.attendance}
-                                </span>
-                              )}
-                              <br />
                               <small>
-                                {attPts > 0 ? '+' : ''}
-                                {attPts} pts
+                                @{member.username} · {member.committee}
                               </small>
                             </td>
                             <td>
-                              {isQC ? (
-                                <select
-                                  value={member.tasks}
-                                  onChange={(e) =>
-                                    handleMemberScoreChange(
-                                      member.username,
-                                      'tasks',
-                                      e.target.value,
-                                    )
-                                  }
-                                >
-                                  {Object.keys(TASK_POINTS).map((option) => (
-                                    <option key={option} value={option}>
-                                      {STATUS_LABELS[option] || option}
-                                    </option>
-                                  ))}
-                                </select>
+                              {sessionTargetForScoring ? (
+                                <>
+                                  {canScore ? (
+                                    <select
+                                      value={sessScore.attendance}
+                                      onChange={(e) =>
+                                        updateSessionScore(
+                                          sessionTargetForScoring.id,
+                                          member.id,
+                                          { attendance: e.target.value },
+                                        )
+                                      }
+                                    >
+                                      {Object.keys(MEETING_ATTENDANCE_POINTS).map(
+                                        (option) => (
+                                          <option key={option} value={option}>
+                                            {STATUS_LABELS[option]}
+                                          </option>
+                                        ),
+                                      )}
+                                    </select>
+                                  ) : (
+                                    <span>{STATUS_LABELS[sessScore.attendance]}</span>
+                                  )}
+                                  <br />
+                                  <small>
+                                    {attPts > 0 ? '+' : ''}
+                                    {attPts} pts
+                                  </small>
+                                </>
                               ) : (
-                                <span>
-                                  {STATUS_LABELS[member.tasks] || member.tasks}
-                                </span>
+                                <span>—</span>
                               )}
-                              <br />
-                              <small>
-                                {taskPts > 0 ? '+' : ''}
-                                {taskPts} pts
-                              </small>
                             </td>
                             <td>
-                              {isQC ? (
-                                <select
-                                  value={member.engagement}
-                                  onChange={(e) =>
-                                    handleMemberScoreChange(
-                                      member.username,
-                                      'engagement',
-                                      e.target.value,
-                                    )
-                                  }
-                                >
-                                  {Object.keys(ENGAGEMENT_POINTS).map((option) => (
-                                    <option key={option} value={option}>
-                                      {STATUS_LABELS[option] || option}
-                                    </option>
-                                  ))}
-                                </select>
+                              {linkedTasksForSelected.length > 0 ? (
+                                linkedTasksForSelected.map((task) => {
+                                  const ts = getMemberTaskStatus(
+                                    store,
+                                    task.id,
+                                    member.id,
+                                  );
+                                  const tPts = TASK_STATUS_POINTS[ts.status] || 0;
+                                  return (
+                                    <div key={task.id} className="task-score-row">
+                                      <small>{task.title}: </small>
+                                      {canScore ? (
+                                        <select
+                                          value={ts.status}
+                                          onChange={(e) =>
+                                            updateTaskStatus(
+                                              task.id,
+                                              member.id,
+                                              e.target.value,
+                                            )
+                                          }
+                                        >
+                                          {Object.keys(TASK_STATUS_POINTS).map(
+                                            (option) => (
+                                              <option key={option} value={option}>
+                                                {STATUS_LABELS[option]}
+                                              </option>
+                                            ),
+                                          )}
+                                        </select>
+                                      ) : (
+                                        <span>{STATUS_LABELS[ts.status]}</span>
+                                      )}{' '}
+                                      <small>
+                                        ({tPts > 0 ? '+' : ''}
+                                        {tPts} pts)
+                                      </small>
+                                    </div>
+                                  );
+                                })
                               ) : (
-                                <span>
-                                  {STATUS_LABELS[member.engagement] || member.engagement}
-                                </span>
+                                <span>No linked task</span>
                               )}
-                              <br />
-                              <small>+{engPts} pts</small>
                             </td>
                             <td>
-                              {isQC ? (
-                                <input
-                                  aria-label={`Bonus points for ${member.name}`}
-                                  type="number"
-                                  min="0"
-                                  step="1"
-                                  value={member.bonus}
-                                  onChange={(e) =>
-                                    handleMemberScoreChange(
-                                      member.username,
-                                      'bonus',
-                                      e.target.value,
-                                    )
-                                  }
-                                />
+                              {sessionTargetForScoring ? (
+                                <>
+                                  {canScore ? (
+                                    <select
+                                      value={sessScore.engagement}
+                                      onChange={(e) =>
+                                        updateSessionScore(
+                                          sessionTargetForScoring.id,
+                                          member.id,
+                                          { engagement: e.target.value },
+                                        )
+                                      }
+                                    >
+                                      {Object.keys(ENGAGEMENT_STATUS_POINTS).map(
+                                        (option) => (
+                                          <option key={option} value={option}>
+                                            {STATUS_LABELS[option]}
+                                          </option>
+                                        ),
+                                      )}
+                                    </select>
+                                  ) : (
+                                    <span>{STATUS_LABELS[sessScore.engagement]}</span>
+                                  )}
+                                  <br />
+                                  <small>+{engPts} pts</small>
+                                </>
                               ) : (
-                                `+${member.bonus}`
+                                <span>—</span>
+                              )}
+                            </td>
+                            <td>
+                              {sessionTargetForScoring ? (
+                                <div className="bonus-cell">
+                                  <span>+{sessScore.bonus}</span>
+                                  {canScore && (
+                                    <button
+                                      type="button"
+                                      className="bonus-plus-btn"
+                                      title="Add +1 bonus point"
+                                      onClick={() =>
+                                        updateSessionScore(
+                                          sessionTargetForScoring.id,
+                                          member.id,
+                                          { bonus: sessScore.bonus + 1 },
+                                        )
+                                      }
+                                    >
+                                      +
+                                    </button>
+                                  )}
+                                </div>
+                              ) : (
+                                '—'
                               )}
                             </td>
                             <td className="points">
-                              {sessPts > 0 ? '+' : ''}
-                              {sessPts}
+                              <strong>
+                                {sessionPts > 0 ? '+' : ''}
+                                {sessionPts}
+                              </strong>
+                              <br />
+                              <small>Overall: {memberTotal}</small>
                             </td>
-                            <td>{member.totalPoints}</td>
                           </tr>
                         );
                       })
                     ) : (
                       <tr>
-                        <td colSpan={8}>
+                        <td colSpan={6}>
                           No members belong to the selected committees.
                         </td>
                       </tr>
@@ -800,8 +1042,8 @@ export default function SessionsPage() {
                 </table>
               </div>
               <p className="table-footnote">
-                Points are calculated from recorded statuses. Only QC can edit scoring
-                in this prototype.
+                Fixed points — Meeting: on time +2, ≤15m +1, &gt;15m 0, excused 0,
+                unexcused −1 · Task: on time +2, late 0, not submitted −1 · Engagement: +1.
               </p>
             </div>
 
@@ -817,7 +1059,7 @@ export default function SessionsPage() {
                 className="button button-primary"
                 type="button"
                 id="edit-content-button"
-                hidden={activeDetailTab === 'scoring' || !canEdit(selectedItem)}
+                hidden={activeDetailTab === 'scoring' || !canEditItem(selectedItem)}
                 onClick={() => {
                   setDetailsOpen(false);
                   openEditor(selectedItem.type, selectedItem);

@@ -1,16 +1,58 @@
+import { useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import Navbar from '../../components/navbar/Navbar';
+import { useAuth } from '../../context/AuthContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
-import { memberProfileData } from '../../services/memberProfileService';
+import {
+  addMemberMonthlyReport,
+  getMemberProfileData,
+} from '../../services/memberProfileService';
 import '../../styles/pages/member/member-profile.css';
 
 export default function MemberProfilePage() {
   useDocumentTitle('AIChE Member Profile');
-  const { personal, committee, points, progressItems, pointHistory, monthlyReports } =
-    memberProfileData;
+  const { memberId } = useParams();
+  const { currentUser, isQC, hasFullAccess } = useAuth();
+  const [, setRefreshTick] = useState(0);
+
+  const [reportMonth, setReportMonth] = useState('November 2026');
+  const [reportFileName, setReportFileName] = useState('');
+  const fileInputRef = useRef(null);
+
+  const canUploadReport = isQC() || hasFullAccess();
+  const isMemberViewingSelf = currentUser?.role === 'member' && !memberId;
+
+  const {
+    member,
+    personal,
+    committee,
+    points,
+    progressItems,
+    pointHistory,
+    monthlyReports,
+  } = getMemberProfileData(memberId, currentUser);
+
+  const handleReportUpload = (event) => {
+    event.preventDefault();
+    if (!canUploadReport || !reportFileName.trim() || !reportMonth.trim()) return;
+    addMemberMonthlyReport(member.id, {
+      month: reportMonth,
+      fileName: reportFileName,
+      uploadedBy: currentUser?.email,
+    });
+    setReportFileName('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    setRefreshTick((t) => t + 1);
+  };
 
   return (
     <div className="page-member-profile">
-      <Navbar role="member" variant="new" />
+      <Navbar
+        role={isMemberViewingSelf ? 'member' : undefined}
+        variant={isMemberViewingSelf ? 'new' : undefined}
+      />
 
       <main className="profile-page">
         <section className="top-grid">
@@ -157,17 +199,23 @@ export default function MemberProfilePage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {pointHistory.map((row) => (
-                    <tr key={row.id}>
-                      <td>{row.date}</td>
-                      <td>{row.activity}</td>
-                      <td>{row.description}</td>
-                      <td className={row.pointsClass}>{row.points}</td>
-                      <td>
-                        <span className={`status ${row.statusClass}`}>{row.type}</span>
-                      </td>
+                  {pointHistory.length > 0 ? (
+                    pointHistory.map((row) => (
+                      <tr key={row.id}>
+                        <td>{row.date}</td>
+                        <td>{row.activity}</td>
+                        <td>{row.description}</td>
+                        <td className={row.pointsClass}>{row.points}</td>
+                        <td>
+                          <span className={`status ${row.statusClass}`}>{row.type}</span>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={5}>No recorded point history yet.</td>
                     </tr>
-                  ))}
+                  )}
                 </tbody>
               </table>
             </div>
@@ -180,21 +228,72 @@ export default function MemberProfilePage() {
               </span>
               <h2>Monthly Reports</h2>
             </header>
+            {canUploadReport && (
+              <form className="qc-report-upload" onSubmit={handleReportUpload}>
+                <input
+                  type="text"
+                  placeholder="Month (e.g. November 2026)"
+                  value={reportMonth}
+                  onChange={(e) => setReportMonth(e.target.value)}
+                  required
+                />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf,.doc,.docx"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    setReportFileName(f ? f.name : '');
+                  }}
+                />
+                <button
+                  type="submit"
+                  className="view-button"
+                  disabled={!reportFileName}
+                >
+                  <i className="fa-solid fa-upload"></i> Upload Report
+                </button>
+              </form>
+            )}
             <div className="reports-list">
               <div className="report-row report-heading">
                 <span>Month</span>
                 <span>Status</span>
                 <span>View</span>
               </div>
-              {monthlyReports.map((report) => (
-                <div key={report.id} className="report-row">
-                  <span>{report.month}</span>
-                  <span className="status completed">{report.status}</span>
-                  <button className="view-button" type="button" aria-label={report.ariaLabel}>
-                    <i className="fa-solid fa-eye"></i> View
-                  </button>
+              {monthlyReports.length > 0 ? (
+                monthlyReports.map((report) => (
+                  <div key={report.id} className="report-row">
+                    <span>
+                      {report.month}
+                      {report.fileName && (
+                        <small style={{ display: 'block', fontSize: '10px', color: '#6b7280' }}>
+                          {report.fileName}
+                        </small>
+                      )}
+                    </span>
+                    <span className="status completed">{report.status}</span>
+                    <button
+                      className="view-button"
+                      type="button"
+                      title={report.fileName || report.month}
+                      onClick={() => {
+                        if (report.fileName) {
+                          alert(`Report file: ${report.fileName}`);
+                        }
+                      }}
+                    >
+                      <i className="fa-solid fa-eye"></i> View
+                    </button>
+                  </div>
+                ))
+              ) : (
+                <div className="report-row">
+                  <span>No monthly reports yet.</span>
+                  <span></span>
+                  <span></span>
                 </div>
-              ))}
+              )}
             </div>
           </article>
         </section>

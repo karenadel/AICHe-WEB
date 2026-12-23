@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { DEMO_PASSWORD, MOCK_USERS } from '../../services/mockUsers';
 import '../../styles/pages/authen/authen.css';
 
 function SocialIcons() {
@@ -22,16 +24,28 @@ function SocialIcons() {
   );
 }
 
+const DEMO_GROUPS = [
+  { label: 'Students', users: MOCK_USERS.filter((u) => u.role === 'student') },
+  { label: 'Members', users: MOCK_USERS.filter((u) => u.role === 'member') },
+  { label: 'Committee Admins', users: MOCK_USERS.filter((u) => u.role === 'committee_admin') },
+  {
+    label: 'Leadership',
+    users: MOCK_USERS.filter((u) => ['president', 'vp', 'secretary'].includes(u.role)),
+  },
+];
+
 export default function AuthPage() {
   useDocumentTitle('LogIn-SignUp');
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { login, setCurrentUser } = useAuth();
 
   const initialMode = searchParams.get('mode') === 'signup' ? 'signup' : 'initial';
   const [panelMode, setPanelMode] = useState(initialMode);
 
   const [loginUsername, setLoginUsername] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
 
   const [signupUsername, setSignupUsername] = useState('');
   const [signupEmail, setSignupEmail] = useState('');
@@ -40,8 +54,20 @@ export default function AuthPage() {
 
   const handleLoginSubmit = (event) => {
     event.preventDefault();
-    // Frontend-only mock behavior; backend auth API will replace this later.
-    navigate('/admin/dashboard');
+    setLoginError('');
+    const result = login(loginUsername, loginPassword);
+    if (!result.ok) {
+      setLoginError(result.error);
+      return;
+    }
+    navigate(result.user.homeRoute || '/guest');
+  };
+
+  const handleDemoPick = (email) => {
+    setPanelMode('login');
+    setLoginUsername(email);
+    setLoginPassword(DEMO_PASSWORD);
+    setLoginError('');
   };
 
   const handleSignupSubmit = (event) => {
@@ -50,7 +76,20 @@ export default function AuthPage() {
       alert('Passwords do not match.');
       return;
     }
-    // Frontend-only mock behavior; backend registration API will replace this later.
+    // Demo sign-up creates a temporary student session.
+    setCurrentUser({
+      id: 'stu1',
+      email: signupEmail.trim() || 'student@demo.aiche',
+      username: signupUsername.trim() || 'sarah.ahmed',
+      name: signupUsername.trim() || 'Sarah Ahmed',
+      role: 'student',
+      navRole: 'student',
+      committee: null,
+      homeRoute: '/student',
+      photo:
+        'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=240&q=85',
+      permissions: {},
+    });
     navigate('/student');
   };
 
@@ -98,7 +137,7 @@ export default function AuthPage() {
             <div className="input-box">
               <input
                 type="text"
-                placeholder="Username"
+                placeholder="Email or Username"
                 required
                 value={loginUsername}
                 onChange={(e) => setLoginUsername(e.target.value)}
@@ -113,6 +152,11 @@ export default function AuthPage() {
                 onChange={(e) => setLoginPassword(e.target.value)}
               />
             </div>
+            {loginError && (
+              <p className="auth-error" role="alert">
+                {loginError}
+              </p>
+            )}
             <div className="forgot-password">
               <a href="#" onClick={(e) => e.preventDefault()}>
                 Forgot Password?
@@ -203,6 +247,32 @@ export default function AuthPage() {
           </div>
         </div>
       </div>
+
+      <aside className="demo-box" aria-label="Demo only accounts">
+        <div className="demo-box__header">
+          <strong>Demo only</strong>
+          <span>Click any account to fill the login form (Password: {DEMO_PASSWORD})</span>
+        </div>
+        <div className="demo-box__groups">
+          {DEMO_GROUPS.map((group) => (
+            <div key={group.label} className="demo-group">
+              <h4>{group.label}</h4>
+              <div className="demo-chips">
+                {group.users.map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    className="demo-chip"
+                    onClick={() => handleDemoPick(u.email)}
+                  >
+                    {u.email}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </aside>
     </div>
   );
 }

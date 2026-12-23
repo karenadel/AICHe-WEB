@@ -5,48 +5,53 @@ import MemberSidebar from '../../components/sidebar/MemberSidebar';
 import { useAuth } from '../../context/AuthContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import {
-  PROGRESS_COMMITTEES,
-  getMemberTotalPoints,
-  getScopedMembers,
-  isCommitteeInScope,
-  isMemberInScope,
-  readProgressData,
-} from '../../services/memberProgressService';
+  COMMITTEES,
+  calculateMemberPoints,
+  getMemberPointHistory,
+  getMemberProgressStats,
+  readChapterStore,
+  resetChapterStore,
+} from '../../services/chapterStore';
 import '../../styles/components/admin-layout.css';
 import '../../styles/pages/admin/member-progress.css';
 
 export default function MemberProgressPage() {
   useDocumentTitle('Member Progress — AIChE Cairo');
-  const { currentUser, can } = useAuth();
-  const [data] = useState(() => readProgressData());
+  const { currentUser, can, hasFullAccess, isQC } = useAuth();
+  const [store, setStore] = useState(() => readChapterStore());
   const [memberFilter, setMemberFilter] = useState('all');
   const [committeeFilter, setCommitteeFilter] = useState('all');
 
   const canView = can('view_member_progress');
+  const showAll = hasFullAccess() || isQC();
 
-  const availableCommittees = PROGRESS_COMMITTEES.filter((c) =>
-    isCommitteeInScope(currentUser, c),
+  const availableCommittees = COMMITTEES.filter(
+    (c) => showAll || !currentUser?.committee || c === currentUser.committee,
   );
-  const availableMembers = data.members.filter((m) => isMemberInScope(currentUser, m));
-  const shown = getScopedMembers(data, currentUser, committeeFilter).filter(
-    (m) => memberFilter === 'all' || m.id === memberFilter,
+  const availableMembers = (store.members || []).filter(
+    (m) => showAll || !currentUser?.committee || m.committee === currentUser.committee,
   );
+  const shown = availableMembers
+    .filter((m) => committeeFilter === 'all' || m.committee === committeeFilter)
+    .filter((m) => memberFilter === 'all' || m.id === memberFilter);
 
   const avgPoints = shown.length
     ? Math.round(
-        shown.reduce((sum, m) => sum + getMemberTotalPoints(data, m.id), 0) /
+        shown.reduce((sum, m) => sum + calculateMemberPoints(store, m.id).total, 0) /
           shown.length,
       )
     : 0;
 
-  const history = data.records
-    .filter(
-      (r) =>
-        (memberFilter === 'all' || r.memberId === memberFilter) &&
-        shown.some((m) => m.id === r.memberId),
-    )
-    .slice()
-    .reverse();
+  const history = shown.flatMap((m) =>
+    getMemberPointHistory(store, m.id).map((entry) => ({
+      ...entry,
+      memberName: m.name,
+    })),
+  );
+
+  const handleReset = () => {
+    setStore(resetChapterStore());
+  };
 
   return (
     <div className="admin-layout-scope page-member-progress">
@@ -67,6 +72,11 @@ export default function MemberProgressPage() {
               <header className="dashboard__header">
                 <span className="eyebrow">Members</span>
                 <h1>Member Progress</h1>
+                <div style={{ marginTop: '10px' }}>
+                  <button className="action-btn" type="button" onClick={handleReset}>
+                    Reset demo data
+                  </button>
+                </div>
               </header>
               <section className="panel">
                 <div className="toolbar">
@@ -112,8 +122,8 @@ export default function MemberProgressPage() {
                     <strong>{avgPoints}</strong>
                   </article>
                   <article>
-                    <span>Attendance records</span>
-                    <strong>{Object.keys(data.attendance).length}</strong>
+                    <span>Point entries</span>
+                    <strong>{history.length}</strong>
                   </article>
                 </div>
 
@@ -128,40 +138,37 @@ export default function MemberProgressPage() {
                         <th>Quizzes</th>
                         <th>Exams</th>
                         <th>Total points</th>
+                        <th>Profile</th>
                       </tr>
                     </thead>
                     <tbody id="progressRows">
                       {shown.length > 0 ? (
                         shown.map((m) => {
-                          const attKeys = Object.keys(data.attendance).filter(
-                            (k) => k.slice(-m.id.length - 1) === `:${m.id}`,
-                          );
-                          const presentCount = attKeys.filter(
-                            (k) => data.attendance[k].status.indexOf('Attended') === 0,
-                          ).length;
-                          const taskCount = data.records.filter(
-                            (r) => r.memberId === m.id && r.category === 'Tasks',
-                          ).length;
-
+                          const stats = getMemberProgressStats(store, m);
+                          const sess = stats.find((s) => s.label === 'Sessions');
+                          const tasks = stats.find((s) => s.label === 'Tasks');
+                          const quizzes = stats.find((s) => s.label === 'Quizzes');
+                          const exams = stats.find((s) => s.label === 'Exams');
                           return (
                             <tr key={m.id}>
                               <td>{m.name}</td>
                               <td>{m.committee}</td>
+                              <td>{sess?.fraction}</td>
+                              <td>{tasks?.fraction}</td>
+                              <td>{quizzes?.fraction}</td>
+                              <td>{exams?.fraction}</td>
                               <td>
-                                {presentCount} / {attKeys.length}
+                                <strong>{calculateMemberPoints(store, m.id).total}</strong>
                               </td>
-                              <td>{taskCount} / —</td>
-                              <td>—</td>
-                              <td>—</td>
                               <td>
-                                <strong>{getMemberTotalPoints(data, m.id)}</strong>
+                                <Link to={`/member/profile/${m.id}`}>Open profile</Link>
                               </td>
                             </tr>
                           );
                         })
                       ) : (
                         <tr>
-                          <td colSpan={7}>No member records for this selection.</td>
+                          <td colSpan={8}>No member records for this selection.</td>
                         </tr>
                       )}
                     </tbody>
@@ -171,19 +178,16 @@ export default function MemberProgressPage() {
                 <h2>Point history</h2>
                 <div id="history" className="history">
                   {history.length > 0 ? (
-                    history.map((r, idx) => {
-                      const member = data.members.find((x) => x.id === r.memberId);
-                      return (
-                        <div key={r.id || idx}>
-                          <strong>{member ? member.name : 'Member'}</strong>
-                          <span>
-                            {r.reason} · {r.category} · {r.points > 0 ? '+' : ''}
-                            {r.points} points
-                          </span>
-                          <time>{r.date}</time>
-                        </div>
-                      );
-                    })
+                    history.map((r) => (
+                      <div key={r.id}>
+                        <strong>{r.memberName}</strong>
+                        <span>
+                          {r.reason} · {r.activity} · {r.points > 0 ? '+' : ''}
+                          {r.points} points
+                        </span>
+                        <time>{r.date}</time>
+                      </div>
+                    ))
                   ) : (
                     <p>No point history yet.</p>
                   )}

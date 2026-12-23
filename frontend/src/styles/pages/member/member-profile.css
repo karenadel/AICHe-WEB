@@ -448,6 +448,27 @@
   margin-right: 3px;
 }
 
+.page-member-profile .qc-report-upload {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 10px 4px;
+}
+
+.page-member-profile .qc-report-upload input[type="text"] {
+  flex: 1 1 140px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+.page-member-profile .qc-report-upload input[type="file"] {
+  flex: 1 1 160px;
+  font-size: 11px;
+}
+
 @media (max-width: 800px) {
   .page-member-profile {
     padding: 12px;

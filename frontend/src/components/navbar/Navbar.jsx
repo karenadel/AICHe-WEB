@@ -23,7 +23,7 @@ function getRouteActiveIndex(pathname, links, exact = false) {
 }
 
 export default function Navbar({ role, variant }) {
-  const { navRole } = useAuth();
+  const { navRole, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -96,6 +96,11 @@ export default function Navbar({ role, variant }) {
 
   const handleUserNavClick = (event, item, index) => {
     event.preventDefault();
+    if (item.action === 'logout') {
+      logout();
+      navigate('/auth');
+      return;
+    }
     if (isNewVariant) {
       setActiveIndex(-1);
       setActiveUserIndex(index);

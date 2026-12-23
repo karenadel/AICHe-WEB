@@ -1,11 +1,14 @@
 import Navbar from '../../components/navbar/Navbar';
+import { useAuth } from '../../context/AuthContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
-import { studentProfileData } from '../../services/studentProfileService';
+import { getStudentProfileData } from '../../services/studentProfileService';
 import '../../styles/pages/student/student-profile.css';
 
 export default function StudentProfilePage() {
   useDocumentTitle('Student Profile | AIChE Cairo University Chapter');
-  const { personal, enrolledCourses, completedCourses, events, certificates } = studentProfileData;
+  const { currentUser } = useAuth();
+  const { personal, enrolledCourses, completedCourses, events, certificates } =
+    getStudentProfileData(currentUser);
 
   return (
     <div className="page-student-profile">

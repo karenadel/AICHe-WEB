@@ -1,84 +1,11 @@
 // ============================================================
 // AUTH & PERMISSIONS SERVICE
 // Migrated from js/global/admin-auth.js & js/global/navbar.js
-//
-// IMPORTANT:
-// Currently uses MOCK user objects for frontend testing.
-//
-// Backend TODO:
-// Once authentication is connected, currentUser should come from
-// the authenticated session / API response and contain:
-// {
-//   role: "president" | "vp" | "secretary" | "committee_admin",
-//   committee: "Web Development" | "Marketing" | ... | null,
-//   permissions: { ... }
-// }
-// Backend MUST independently enforce all permissions.
 // ============================================================
 
-export const MOCK_ADMIN_USER = {
-  role: 'president',
-  committee: null,
-  permissions: {},
-};
-
-// Alternative mock user for testing Committee Admin permissions:
-export const MOCK_COMMITTEE_ADMIN_USER = {
-  role: 'committee_admin',
-  committee: 'Web Development',
-  permissions: {
-    view_courses: true,
-    add_course: false,
-    edit_course: false,
-    delete_course: false,
-    view_workshops: true,
-    add_workshop: false,
-    edit_workshop: false,
-    delete_workshop: false,
-    add_workshop_session: false,
-    edit_workshop_session: false,
-    delete_workshop_session: false,
-    view_events: false,
-    add_event: false,
-    edit_event: false,
-    delete_event: false,
-    view_site_visits: true,
-    add_site_visit: false,
-    edit_site_visit: false,
-    delete_site_visit: false,
-    view_sessions: true,
-    add_session: true,
-    edit_session: true,
-    delete_session: true,
-    add_task: true,
-    edit_task: true,
-    delete_task: true,
-    view_database: true,
-    edit_database: false,
-    view_users: false,
-    view_student_progress: true,
-    view_member_progress: true,
-    view_attendance: true,
-    edit_attendance: true,
-    view_points: true,
-    edit_points: true,
-    view_feedback: false,
-    view_access_control: false,
-  },
-};
-
-// Mock user from js/pages/sessions/sessions.js
-export const MOCK_SESSIONS_USER = {
-  role: 'Committee Admin',
-  committee: 'Marketing',
-};
-
-// Mock navbar role from js/global/navbar.js
-export const MOCK_NAVBAR_ROLE = 'admin';
-
 export const commonNavLinks = [
-  { text: 'Home', to: '/student' },
-  { text: 'Workshops & Courses', to: '/admin/courses-workshops' },
+  { text: 'Home', to: '/guest' },
+  { text: 'Workshops & Courses', to: '#' },
   { text: 'Events & Site Visits', to: '#' },
 ];
 
@@ -110,7 +37,9 @@ export const navLinksByRole = {
     { text: 'Contact Us', to: '#' },
   ],
   admin: [
-    ...commonNavLinks,
+    { text: 'Home', to: '/admin/dashboard' },
+    { text: 'Workshops & Courses', to: '/admin/courses-workshops' },
+    { text: 'Events & Site Visits', to: '#' },
     { text: 'Sessions', to: '/admin/sessions' },
     { text: 'Database', to: '#' },
     { text: 'About', to: '#' },
@@ -126,15 +55,15 @@ export const userNavLinksByRole = {
   ],
   student: [
     { text: 'Profile', to: '/student/profile' },
-    { text: 'Logout', to: '/auth' },
+    { text: 'Logout', to: '/auth', action: 'logout' },
   ],
   member: [
     { text: 'Profile', to: '/member/profile' },
-    { text: 'Logout', to: '/auth' },
+    { text: 'Logout', to: '/auth', action: 'logout' },
   ],
   admin: [
     { text: 'Dashboard', to: '/admin/dashboard' },
-    { text: 'Logout', to: '/auth' },
+    { text: 'Logout', to: '/auth', action: 'logout' },
   ],
 };
 
@@ -167,6 +96,10 @@ export function hasFullAccess(user) {
   return ['president', 'vp', 'secretary'].includes(user.role);
 }
 
+export function isQCUser(user) {
+  return Boolean(user && user.role === 'committee_admin' && user.committee === 'QC');
+}
+
 export function can(user, permissionKey) {
   if (!user) return false;
   if (hasFullAccess(user)) return true;
@@ -181,26 +114,26 @@ export function canAll(user, ...permissionKeys) {
   return permissionKeys.every((key) => can(user, key));
 }
 
-export function getUserRole(user = MOCK_ADMIN_USER) {
+export function getUserRole(user) {
   return user?.role || null;
 }
 
-export function getUserCommittee(user = MOCK_ADMIN_USER) {
+export function getUserCommittee(user) {
   return user?.committee || null;
 }
 
-export function isCommitteeAdmin(user = MOCK_ADMIN_USER) {
+export function isCommitteeAdmin(user) {
   return user?.role === 'committee_admin';
 }
 
-export function isPresident(user = MOCK_ADMIN_USER) {
+export function isPresident(user) {
   return user?.role === 'president';
 }
 
-export function isVP(user = MOCK_ADMIN_USER) {
+export function isVP(user) {
   return user?.role === 'vp';
 }
 
-export function isSecretary(user = MOCK_ADMIN_USER) {
+export function isSecretary(user) {
   return user?.role === 'secretary';
 }

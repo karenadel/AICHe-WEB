@@ -98,6 +98,13 @@
 .page-sessions .scoring-table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 11px; }
 .page-sessions .scoring-table th { padding: 12px; color: #5B6472; background: #F9FAFB; text-align: left; font-weight: 800; }
 .page-sessions .scoring-table td { padding: 12px; border-top: 1px solid #EDF0F3; }
+.page-sessions .heading-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.page-sessions .bonus-cell { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.page-sessions .bonus-plus-btn { width: 24px; height: 24px; border: 1px solid var(--aiche-orange); border-radius: 6px; background: #FFF0E7; color: var(--aiche-orange); font-weight: 800; line-height: 1; display: inline-grid; place-items: center; }
+.page-sessions .bonus-plus-btn:hover { background: var(--aiche-orange); color: #fff; }
+.page-sessions .linked-tasks-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }
+.page-sessions .task-score-row { margin-bottom: 4px; }
+.page-sessions #content-form select { width: 100%; padding: 11px 12px; color: var(--aiche-dark); background: white; border: 1px solid #D9DEE5; border-radius: 9px; font-size: 13px; }
 .page-sessions .scoring-table select, .page-sessions .scoring-table input { max-width: 130px; padding: 6px; border: 1px solid #D1D5DB; border-radius: 7px; background: white; font-size: 11px; }
 .page-sessions .scoring-table .points { color: var(--aiche-dark); font-weight: 800; }
 .page-sessions .table-footnote { margin: 10px 0 0; color: var(--aiche-gray); font-size: 10px; line-height: 1.5; }

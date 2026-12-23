@@ -2,8 +2,11 @@
     background-image: url(/assets/images/bg-authen.jpeg);
     font-family: var(--font-base);
     display: flex;
+    flex-direction: column;
     justify-content: center;
     align-items: center;
+    gap: 16px;
+    padding: 24px 16px;
     min-height: 100vh;
     background-size: cover;
     background-position: center;
@@ -345,3 +348,82 @@
 .page-authen { min-height: 100vh; width: 100%; line-height: normal; color: #000000; }
 .page-authen h1 { margin-block: 0.67em; }
 .page-authen p { margin-block: 1em; }
+
+.page-authen .auth-error {
+    margin: -10px 0 10px;
+    padding: 6px 10px !important;
+    border-radius: 6px;
+    background: #fee2e2;
+    color: #b91c1c !important;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left !important;
+}
+
+.page-authen .demo-box {
+    width: min(800px, 95%);
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 12px 16px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+
+.page-authen .demo-box__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-bottom: 10px;
+    font-size: 12px;
+    color: var(--color-text-muted);
+}
+
+.page-authen .demo-box__header strong {
+    color: var(--color-primary);
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.page-authen .demo-box__groups {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+}
+
+.page-authen .demo-group h4 {
+    margin: 0 0 5px;
+    font-size: 11px;
+    color: var(--color-text);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.page-authen .demo-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.page-authen .demo-chip {
+    border: 1px solid #d1d5db;
+    background: #f9fafb;
+    color: var(--color-text);
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.page-authen .demo-chip:hover {
+    background: var(--color-primary-soft);
+    border-color: var(--color-primary);
+}
+
+@media (max-width: 640px) {
+    .page-authen .demo-box__groups {
+        grid-template-columns: 1fr;
+    }
+}

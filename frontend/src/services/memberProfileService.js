@@ -1,110 +1,82 @@
-// Mock data extracted from pages/member/member_profile.html
+import {
+  calculateMemberPoints,
+  getMemberPointHistory,
+  getMemberProgressStats,
+  readChapterStore,
+  saveChapterStore,
+} from './chapterStore.js';
 
-export const memberProfileData = {
-  personal: {
-    photo:
-      'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=320&q=85',
-    memberId: 'Member ID: M00123',
-    fullName: 'Ereny Emad',
-    email: 'ereny.emad@cu.edu.eg',
-    phone: '+20 111 234 5678',
-    university: 'Cairo University',
-    major: 'Chemical Engineering',
-    role: 'Member',
-  },
-  committee: {
-    name: 'Public Relations',
-    position: 'Member',
-    joinDate: 'Sep 2025',
-  },
-  points: {
-    total: 320,
-    note: 'Points are calculated automatically based on your activities, sessions, and participation.',
-  },
-  progressItems: [
-    { id: 1, label: 'Sessions', fraction: '16 / 20', progress: 80, colorClass: 'blue' },
-    { id: 2, label: 'Lectures', fraction: '15 / 20', progress: 75, colorClass: 'gold' },
-    { id: 3, label: 'Tasks', fraction: '12 / 20', progress: 60, colorClass: 'green' },
-    { id: 4, label: 'Quizzes', fraction: '10 / 20', progress: 50, colorClass: 'purple' },
-    { id: 5, label: 'Exams', fraction: '8 / 20', progress: 40, colorClass: 'red' },
-  ],
-  pointHistory: [
-    {
-      id: 1,
-      date: 'Oct 12, 2025',
-      activity: 'Workshop',
-      description: 'Attended Chemical Processes Workshop',
-      points: '+50',
-      pointsClass: 'earned-points',
-      type: 'Earned',
-      statusClass: 'earned',
+export function getMemberProfileData(targetMemberId, currentUser) {
+  const store = readChapterStore();
+  const member =
+    (targetMemberId &&
+      (store.members || []).find(
+        (m) => m.id === targetMemberId || m.username === targetMemberId,
+      )) ||
+    (store.members || []).find(
+      (m) => m.id === currentUser?.id || m.username === currentUser?.username,
+    ) ||
+    store.members[0];
+
+  const pointsSummary = calculateMemberPoints(store, member.id);
+  const progressItems = getMemberProgressStats(store, member);
+  const pointHistory = getMemberPointHistory(store, member.id).map((entry) => ({
+    id: entry.id,
+    date: entry.date,
+    activity: entry.activity,
+    description: entry.reason,
+    points: `${entry.points > 0 ? '+' : ''}${entry.points}`,
+    pointsClass: entry.points >= 0 ? 'earned-points' : 'deducted-points',
+    type: entry.type,
+    statusClass: entry.points >= 0 ? 'earned' : 'deducted',
+  }));
+  const monthlyReports = store.monthlyReports?.[member.id] || [];
+
+  return {
+    member,
+    personal: {
+      photo: member.photo,
+      memberId: `Member ID: ${member.memberId}`,
+      fullName: member.name,
+      email: member.email,
+      phone: member.phone,
+      university: member.university,
+      major: member.major,
+      role: 'Member',
     },
-    {
-      id: 2,
-      date: 'Oct 5, 2025',
-      activity: 'Session',
-      description: 'Committee Session',
-      points: '+30',
-      pointsClass: 'earned-points',
-      type: 'Earned',
-      statusClass: 'earned',
+    committee: {
+      name: member.committee,
+      position: 'Member',
+      joinDate: member.joinDate,
     },
-    {
-      id: 3,
-      date: 'Sep 28, 2025',
-      activity: 'Task',
-      description: 'Submitted Assignment',
-      points: '+20',
-      pointsClass: 'earned-points',
-      type: 'Earned',
-      statusClass: 'earned',
+    points: {
+      total: pointsSummary.total,
+      note: 'Points are calculated automatically based on your activities, sessions, tasks, events, and bonus.',
     },
-    {
-      id: 4,
-      date: 'Sep 21, 2025',
-      activity: 'Quiz',
-      description: 'Quiz 1 - Thermodynamics',
-      points: '+15',
-      pointsClass: 'earned-points',
-      type: 'Earned',
-      statusClass: 'earned',
+    progressItems,
+    pointHistory,
+    monthlyReports,
+  };
+}
+
+export function addMemberMonthlyReport(memberId, { month, fileName, uploadedBy }) {
+  const store = readChapterStore();
+  const existing = store.monthlyReports?.[memberId] || [];
+  const nextReport = {
+    id: `rep_${Date.now()}`,
+    month: month.trim(),
+    status: 'Completed',
+    fileName: fileName.trim(),
+    uploadedBy: uploadedBy || 'qc@demo.aiche',
+    uploadedAt: new Date().toISOString().slice(0, 10),
+  };
+  const nextStore = {
+    ...store,
+    monthlyReports: {
+      ...(store.monthlyReports || {}),
+      [memberId]: [nextReport, ...existing],
     },
-    {
-      id: 5,
-      date: 'Sep 14, 2025',
-      activity: 'Event',
-      description: 'AIChE Event Participation',
-      points: '+40',
-      pointsClass: 'earned-points',
-      type: 'Earned',
-      statusClass: 'earned',
-    },
-    {
-      id: 6,
-      date: 'Sep 7, 2025',
-      activity: 'Late Submission',
-      description: 'Project Report',
-      points: '-10',
-      pointsClass: 'deducted-points',
-      type: 'Deducted',
-      statusClass: 'deducted',
-    },
-    {
-      id: 7,
-      date: 'Aug 30, 2025',
-      activity: 'Task',
-      description: 'Incomplete Task',
-      points: '-5',
-      pointsClass: 'deducted-points',
-      type: 'Deducted',
-      statusClass: 'deducted',
-    },
-  ],
-  monthlyReports: [
-    { id: 1, month: 'October 2025', status: 'Completed', ariaLabel: 'View October report' },
-    { id: 2, month: 'September 2025', status: 'Completed', ariaLabel: 'View September report' },
-    { id: 3, month: 'August 2025', status: 'Completed', ariaLabel: 'View August report' },
-    { id: 4, month: 'July 2025', status: 'Completed', ariaLabel: 'View July report' },
-    { id: 5, month: 'June 2025', status: 'Completed', ariaLabel: 'View June report' },
-  ],
-};
+  };
+  saveChapterStore(nextStore);
+  return nextStore;
+}

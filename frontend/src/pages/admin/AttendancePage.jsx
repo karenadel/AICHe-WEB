@@ -5,83 +5,108 @@ import MemberSidebar from '../../components/sidebar/MemberSidebar';
 import { useAuth } from '../../context/AuthContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import {
-  ATTENDANCE_STATUS_POINTS,
-  PROGRESS_COMMITTEES,
-  getScopedMembers,
-  isCommitteeInScope,
-  readProgressData,
-  saveProgressData,
-} from '../../services/memberProgressService';
+  COMMITTEES,
+  EVENT_ATTENDANCE_POINTS,
+  MEETING_ATTENDANCE_POINTS,
+  STATUS_LABELS,
+  getMemberScoreForSession,
+  readChapterStore,
+  resetChapterStore,
+  saveChapterStore,
+} from '../../services/chapterStore';
 import '../../styles/components/admin-layout.css';
 import '../../styles/pages/admin/member-progress.css';
 
 export default function AttendancePage() {
   useDocumentTitle('Attendance — AIChE Cairo');
-  const { currentUser, can } = useAuth();
-  const [data, setData] = useState(() => readProgressData());
-
-  const scopedSessions = data.sessions.filter((s) =>
-    isCommitteeInScope(currentUser, s.committee),
-  );
-  const availableCommittees = PROGRESS_COMMITTEES.filter((c) =>
-    isCommitteeInScope(currentUser, c),
-  );
-
-  const [sessionFilter, setSessionFilter] = useState(() => scopedSessions[0]?.id || '');
-  const [committeeFilter, setCommitteeFilter] = useState('all');
+  const { currentUser, can, hasFullAccess, isQC } = useAuth();
+  const [store, setStore] = useState(() => readChapterStore());
 
   const canView = can('view_attendance');
+  const canEdit = can('edit_attendance') || isQC() || hasFullAccess();
+  const showAll = hasFullAccess() || isQC();
 
-  const currentSession = scopedSessions.find((s) => s.id === sessionFilter);
-  const shownMembers = getScopedMembers(data, currentUser, committeeFilter).filter(
-    (m) => !currentSession || m.committee === currentSession.committee,
+  const [mode, setMode] = useState('events'); // 'events' | 'sessions'
+  const scopedSessions = (store.sessions || []).filter(
+    (s) =>
+      showAll ||
+      s.visibility === 'public' ||
+      s.owner === currentUser?.committee ||
+      (s.targetCommittees || []).includes(currentUser?.committee),
+  );
+  const events = store.events || [];
+
+  const [selectedEventId, setSelectedEventId] = useState(() => events[0]?.id || '');
+  const [selectedSessionId, setSelectedSessionId] = useState(
+    () => scopedSessions[0]?.id || '',
+  );
+  const [committeeFilter, setCommitteeFilter] = useState('all');
+
+  const availableCommittees = COMMITTEES.filter(
+    (c) => showAll || !currentUser?.committee || c === currentUser.committee,
   );
 
-  const handleAttendanceChange = (memberId, statusValue) => {
-    if (!can('edit_attendance')) {
+  const currentSession = scopedSessions.find((s) => s.id === selectedSessionId);
+  const shownMembers = (store.members || []).filter((m) => {
+    if (!showAll && currentUser?.committee && m.committee !== currentUser.committee) {
+      return false;
+    }
+    if (committeeFilter !== 'all' && m.committee !== committeeFilter) {
+      return false;
+    }
+    if (mode === 'sessions' && currentSession && currentSession.visibility !== 'public') {
+      const targets = currentSession.targetCommittees?.length
+        ? currentSession.targetCommittees
+        : [currentSession.owner];
+      return targets.includes(m.committee);
+    }
+    return true;
+  });
+
+  const handleEventAttendanceChange = (memberId, statusValue) => {
+    if (!canEdit) {
       alert('Your account cannot edit attendance.');
       return;
     }
-    const key = `${sessionFilter}:${memberId}`;
-    const latest = readProgressData();
-    const old = latest.attendance[key];
-    let nextRecords = latest.records;
-    if (old) {
-      nextRecords = nextRecords.filter((r) => r.id !== old.recordId);
-    }
-    const nextAttendance = { ...latest.attendance };
+    const key = `${selectedEventId}:${memberId}`;
+    const nextEventAttendance = { ...(store.eventAttendance || {}) };
     if (statusValue) {
-      const date = new Date().toISOString().slice(0, 10);
-      const recordId = `attendance-${key}`;
-      const pts = ATTENDANCE_STATUS_POINTS[statusValue];
-      nextRecords = [
-        ...nextRecords,
-        {
-          id: recordId,
-          memberId,
-          category: 'Attendance',
-          points: pts,
-          reason: `${currentSession ? currentSession.name : 'Session'}: ${statusValue}`,
-          date,
-        },
-      ];
-      nextAttendance[key] = {
+      nextEventAttendance[key] = {
         status: statusValue,
-        points: pts,
-        date,
-        recordId,
+        updatedAt: new Date().toISOString().slice(0, 10),
       };
     } else {
-      delete nextAttendance[key];
+      delete nextEventAttendance[key];
     }
+    const nextStore = { ...store, eventAttendance: nextEventAttendance };
+    saveChapterStore(nextStore);
+    setStore(nextStore);
+  };
 
-    const updated = {
-      ...latest,
-      records: nextRecords,
-      attendance: nextAttendance,
+  const handleSessionAttendanceChange = (memberId, statusValue) => {
+    if (!canEdit) {
+      alert('Your account cannot edit attendance.');
+      return;
+    }
+    const key = `${selectedSessionId}:${memberId}`;
+    const existing = getMemberScoreForSession(store, selectedSessionId, memberId);
+    const nextStore = {
+      ...store,
+      sessionScores: {
+        ...(store.sessionScores || {}),
+        [key]: {
+          ...existing,
+          attendance: statusValue,
+          updatedAt: new Date().toISOString().slice(0, 10),
+        },
+      },
     };
-    saveProgressData(updated);
-    setData(updated);
+    saveChapterStore(nextStore);
+    setStore(nextStore);
+  };
+
+  const handleReset = () => {
+    setStore(resetChapterStore());
   };
 
   return (
@@ -101,29 +126,59 @@ export default function AttendancePage() {
           ) : (
             <>
               <header className="dashboard__header">
-                <span className="eyebrow">Sessions</span>
+                <span className="eyebrow">Attendance</span>
                 <h1>Attendance</h1>
                 <p>
-                  Record attendance separately for each session. Changes update member
-                  progress and points history.
+                  Record event and session attendance. All changes update member points
+                  and history across the shared store.
                 </p>
+                <div style={{ marginTop: '10px' }}>
+                  <button className="action-btn" type="button" onClick={handleReset}>
+                    Reset demo data
+                  </button>
+                </div>
               </header>
               <section className="panel">
                 <div className="toolbar">
                   <label>
-                    Session
-                    <select
-                      id="sessionFilter"
-                      value={sessionFilter}
-                      onChange={(e) => setSessionFilter(e.target.value)}
-                    >
-                      {scopedSessions.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
+                    Type
+                    <select value={mode} onChange={(e) => setMode(e.target.value)}>
+                      <option value="events">Events</option>
+                      <option value="sessions">Sessions / Meetings</option>
                     </select>
                   </label>
+
+                  {mode === 'events' ? (
+                    <label>
+                      Event
+                      <select
+                        value={selectedEventId}
+                        onChange={(e) => setSelectedEventId(e.target.value)}
+                      >
+                        {events.map((ev) => (
+                          <option key={ev.id} value={ev.id}>
+                            {ev.name} ({ev.date})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : (
+                    <label>
+                      Session
+                      <select
+                        id="sessionFilter"
+                        value={selectedSessionId}
+                        onChange={(e) => setSelectedSessionId(e.target.value)}
+                      >
+                        {scopedSessions.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.title} ({s.owner})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+
                   <label>
                     Committee
                     <select
@@ -155,37 +210,73 @@ export default function AttendancePage() {
                     <tbody id="attendanceRows">
                       {shownMembers.length > 0 ? (
                         shownMembers.map((m) => {
-                          const key = `${sessionFilter}:${m.id}`;
-                          const rec = data.attendance[key];
+                          if (mode === 'events') {
+                            const rec =
+                              store.eventAttendance?.[`${selectedEventId}:${m.id}`];
+                            const status = rec?.status || '';
+                            const pts = EVENT_ATTENDANCE_POINTS[status] || 0;
+                            return (
+                              <tr key={m.id}>
+                                <td>{m.name}</td>
+                                <td>{m.committee}</td>
+                                <td>
+                                  <select
+                                    disabled={!canEdit}
+                                    value={status}
+                                    onChange={(e) =>
+                                      handleEventAttendanceChange(m.id, e.target.value)
+                                    }
+                                  >
+                                    {Object.keys(EVENT_ATTENDANCE_POINTS).map((opt) => (
+                                      <option key={opt} value={opt}>
+                                        {STATUS_LABELS[opt]}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </td>
+                                <td>
+                                  {status ? `${pts > 0 ? '+' : ''}${pts}` : '0'}
+                                </td>
+                                <td>{rec?.updatedAt || '—'}</td>
+                              </tr>
+                            );
+                          }
+
+                          const sc = getMemberScoreForSession(
+                            store,
+                            selectedSessionId,
+                            m.id,
+                          );
+                          const pts = MEETING_ATTENDANCE_POINTS[sc.attendance] || 0;
                           return (
                             <tr key={m.id}>
                               <td>{m.name}</td>
                               <td>{m.committee}</td>
                               <td>
                                 <select
-                                  value={rec ? rec.status : ''}
+                                  disabled={!canEdit}
+                                  value={sc.attendance}
                                   onChange={(e) =>
-                                    handleAttendanceChange(m.id, e.target.value)
+                                    handleSessionAttendanceChange(m.id, e.target.value)
                                   }
                                 >
-                                  <option value="">Not recorded</option>
-                                  {Object.keys(ATTENDANCE_STATUS_POINTS).map((status) => (
-                                    <option key={status} value={status}>
-                                      {status}
+                                  {Object.keys(MEETING_ATTENDANCE_POINTS).map((opt) => (
+                                    <option key={opt} value={opt}>
+                                      {STATUS_LABELS[opt]}
                                     </option>
                                   ))}
                                 </select>
                               </td>
                               <td>
-                                {rec ? `${rec.points > 0 ? '+' : ''}${rec.points}` : '—'}
+                                {sc.attendance ? `${pts > 0 ? '+' : ''}${pts}` : '0'}
                               </td>
-                              <td>{rec ? rec.date : '—'}</td>
+                              <td>{sc.updatedAt || '—'}</td>
                             </tr>
                           );
                         })
                       ) : (
                         <tr>
-                          <td colSpan={5}>No members for this session.</td>
+                          <td colSpan={5}>No members for this selection.</td>
                         </tr>
                       )}
                     </tbody>
@@ -193,8 +284,9 @@ export default function AttendancePage() {
                 </div>
 
                 <p className="note">
-                  Default meeting values: on time +2, late up to 15 minutes +1, late over
-                  15 minutes 0, excused absence 0, unexcused absence −1.
+                  {mode === 'events'
+                    ? 'Event points: attended +2, excused 0, unexcused −1.'
+                    : 'Meeting points: on time +2, late up to 15 min +1, later 0, excused 0, unexcused −1.'}
                 </p>
               </section>
             </>

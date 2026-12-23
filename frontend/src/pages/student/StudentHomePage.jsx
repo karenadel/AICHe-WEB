@@ -1,11 +1,13 @@
 import Navbar from '../../components/navbar/Navbar';
 import Footer from '../../components/footer/Footer';
+import { useAuth } from '../../context/AuthContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
-import { studentHomeData } from '../../services/studentHomeService';
+import { getStudentHomeData } from '../../services/studentHomeService';
 import '../../styles/pages/student/student-home.css';
 
 export default function StudentHomePage() {
   useDocumentTitle('AIChE Student Home');
+  const { currentUser } = useAuth();
   const {
     studentName,
     quickLinks,
@@ -13,7 +15,7 @@ export default function StudentHomePage() {
     upcomingEvents,
     upcomingWorkshops,
     certificates,
-  } = studentHomeData;
+  } = getStudentHomeData(currentUser);
 
   return (
     <div className="page-student-home">

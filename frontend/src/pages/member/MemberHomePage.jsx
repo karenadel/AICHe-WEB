@@ -1,7 +1,9 @@
+import { Link } from 'react-router-dom';
 import Navbar from '../../components/navbar/Navbar';
 import Footer from '../../components/footer/Footer';
+import { useAuth } from '../../context/AuthContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
-import { memberHomeData } from '../../services/memberHomeService';
+import { getMemberHomeData } from '../../services/memberHomeService';
 import '../../styles/pages/member/member-home.css';
 
 function HeroStatIcon({ id }) {
@@ -59,6 +61,7 @@ function HeroStatIcon({ id }) {
 
 export default function MemberHomePage() {
   useDocumentTitle('AIChE | Member Home');
+  const { currentUser } = useAuth();
   const {
     memberName,
     heroStats,
@@ -68,7 +71,7 @@ export default function MemberHomePage() {
     sessions,
     committees,
     totalPoints,
-  } = memberHomeData;
+  } = getMemberHomeData(currentUser);
 
   return (
     <div className="page-member-home">
@@ -280,9 +283,9 @@ export default function MemberHomePage() {
                 <h2>Sessions</h2>
                 <p>Your committee and public sessions.</p>
               </div>
-              <a className="view" href="#sessions">
+              <Link className="view" to="/sessions">
                 View All
-              </a>
+              </Link>
             </div>
             <div className="session-list">
               {sessions.map((s) => (
