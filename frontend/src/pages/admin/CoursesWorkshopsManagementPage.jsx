@@ -8,13 +8,17 @@ import { useModalEscape } from '../../hooks/useModalEscape';
 import { usePermissionGuard } from '../../hooks/usePermissionGuard';
 import {
   DEFAULT_COURSE_IMAGE,
-  loadCourses,
-  saveCourses,
+  createCourse,
+  deleteCourse,
+  listCourses,
+  updateCourse,
 } from '../../services/coursesService';
 import {
   DEFAULT_WORKSHOP_IMAGE,
-  loadWorkshops,
-  saveWorkshops,
+  createWorkshop,
+  deleteWorkshop,
+  listWorkshops,
+  updateWorkshop,
 } from '../../services/workshopsService';
 import '../../styles/components/admin-layout.css';
 import '../../styles/pages/admin/courses-workshops-management.css';
@@ -25,8 +29,36 @@ export default function CoursesWorkshopsManagementPage() {
   const canViewCourses = usePermissionGuard('view_courses');
   const canViewWorkshops = can('view_workshops');
 
+  // Backend-managed courses & workshops
+  const [courses, setCourses] = useState([]);
+  const [workshops, setWorkshops] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [actionStatus, setActionStatus] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setLoadError('');
+      try {
+        const [nextCourses, nextWorkshops] = await Promise.all([
+          listCourses(),
+          listWorkshops(),
+        ]);
+        if (cancelled) return;
+        setCourses(nextCourses);
+        setWorkshops(nextWorkshops);
+      } catch (error) {
+        if (!cancelled) setLoadError(error?.message || 'Could not load courses and workshops.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   // Courses state
-  const [courses, setCourses] = useState(() => loadCourses());
   const [courseSearch, setCourseSearch] = useState('');
   const [openCourseMenuId, setOpenCourseMenuId] = useState(null);
   const [courseModalOpen, setCourseModalOpen] = useState(false);
@@ -42,7 +74,6 @@ export default function CoursesWorkshopsManagementPage() {
   const courseNameRef = useRef(null);
 
   // Workshops state
-  const [workshops, setWorkshops] = useState(() => loadWorkshops());
   const [workshopSearch, setWorkshopSearch] = useState('');
   const [openWorkshopMenuId, setOpenWorkshopMenuId] = useState(null);
   const [workshopModalOpen, setWorkshopModalOpen] = useState(false);
@@ -141,7 +172,7 @@ export default function CoursesWorkshopsManagementPage() {
     setTimeout(() => courseNameRef.current?.focus(), 0);
   };
 
-  const handleCourseSubmit = (event) => {
+  const handleCourseSubmit = async (event) => {
     event.preventDefault();
     const name = courseForm.name.trim();
     const description = courseForm.description.trim();
@@ -151,56 +182,33 @@ export default function CoursesWorkshopsManagementPage() {
       return;
     }
 
-    let updated;
-    if (editingCourseId !== null) {
-      if (!can('edit_course')) {
-        alert("You don't have permission to edit courses.");
-        return;
+    try {
+      if (editingCourseId !== null) {
+        if (!can('edit_course')) {
+          alert("You don't have permission to edit courses.");
+          return;
+        }
+        const saved = await updateCourse(editingCourseId, courseForm);
+        setCourses((prev) =>
+          prev.map((item) => (String(item.id) === String(saved.id) ? saved : item)),
+        );
+        setActionStatus({ type: 'success', message: `Course "${saved.name}" updated.` });
+      } else {
+        if (!can('add_course')) {
+          alert("You don't have permission to add courses.");
+          return;
+        }
+        const created = await createCourse(courseForm);
+        setCourses((prev) => [...prev, created]);
+        setActionStatus({ type: 'success', message: `Course "${created.name}" created.` });
       }
-      const exists = courses.some((item) => String(item.id) === String(editingCourseId));
-      if (!exists) {
-        alert('Course not found.');
-        return;
-      }
-      updated = courses.map((item) =>
-        String(item.id) === String(editingCourseId)
-          ? {
-              ...item,
-              name,
-              description,
-              instructor,
-              level: courseForm.level,
-              duration: courseForm.duration.trim(),
-              image: courseForm.image.trim() || DEFAULT_COURSE_IMAGE,
-            }
-          : item,
-      );
-    } else {
-      if (!can('add_course')) {
-        alert("You don't have permission to add courses.");
-        return;
-      }
-      updated = [
-        ...courses,
-        {
-          id: Date.now(),
-          name,
-          description,
-          instructor,
-          level: courseForm.level,
-          duration: courseForm.duration.trim(),
-          image: courseForm.image.trim() || DEFAULT_COURSE_IMAGE,
-          students: 0,
-        },
-      ];
+      closeCourseModal();
+    } catch (error) {
+      setActionStatus({ type: 'error', message: error?.message || 'Could not save the course.' });
     }
-
-    setCourses(updated);
-    saveCourses(updated);
-    closeCourseModal();
   };
 
-  const handleDeleteCourse = (id) => {
+  const handleDeleteCourse = async (id) => {
     if (!can('delete_course')) {
       alert("You don't have permission to delete courses.");
       return;
@@ -211,10 +219,14 @@ export default function CoursesWorkshopsManagementPage() {
       return;
     }
     if (!window.confirm(`Delete "${course.name}"? This cannot be undone.`)) return;
-    const updated = courses.filter((item) => String(item.id) !== String(id));
-    setCourses(updated);
-    saveCourses(updated);
-    setOpenCourseMenuId(null);
+    try {
+      await deleteCourse(id);
+      setCourses((prev) => prev.filter((item) => String(item.id) !== String(id)));
+      setOpenCourseMenuId(null);
+      setActionStatus({ type: 'success', message: `Course "${course.name}" deleted.` });
+    } catch (error) {
+      setActionStatus({ type: 'error', message: error?.message || 'Could not delete the course.' });
+    }
   };
 
   // Workshop actions
@@ -235,58 +247,43 @@ export default function CoursesWorkshopsManagementPage() {
     setTimeout(() => workshopNameRef.current?.focus(), 0);
   };
 
-  const handleWorkshopSubmit = (event) => {
+  const handleWorkshopSubmit = async (event) => {
     event.preventDefault();
     const name = workshopForm.name.trim();
     const description = workshopForm.description.trim();
     const instructor = workshopForm.instructor.trim();
-    const image = workshopForm.image.trim() || DEFAULT_WORKSHOP_IMAGE;
     if (!name || !description || !instructor) {
       alert('Please complete the workshop title, description, and instructor.');
       return;
     }
 
-    let updated;
-    if (editingWorkshopId !== null) {
-      if (!can('edit_workshop')) {
-        alert("You don't have permission to edit workshops.");
-        return;
+    try {
+      if (editingWorkshopId !== null) {
+        if (!can('edit_workshop')) {
+          alert("You don't have permission to edit workshops.");
+          return;
+        }
+        const saved = await updateWorkshop(editingWorkshopId, workshopForm);
+        setWorkshops((prev) =>
+          prev.map((item) => (String(item.id) === String(saved.id) ? saved : item)),
+        );
+        setActionStatus({ type: 'success', message: `Workshop "${saved.name}" updated.` });
+      } else {
+        if (!can('add_workshop')) {
+          alert("You don't have permission to add workshops.");
+          return;
+        }
+        const created = await createWorkshop(workshopForm);
+        setWorkshops((prev) => [...prev, created]);
+        setActionStatus({ type: 'success', message: `Workshop "${created.name}" created.` });
       }
-      const exists = workshops.some((item) => String(item.id) === String(editingWorkshopId));
-      if (!exists) {
-        alert('Workshop not found.');
-        return;
-      }
-      updated = workshops.map((item) =>
-        String(item.id) === String(editingWorkshopId)
-          ? { ...item, name, description, instructor, image }
-          : item,
-      );
-    } else {
-      if (!can('add_workshop')) {
-        alert("You don't have permission to add workshops.");
-        return;
-      }
-      updated = [
-        ...workshops,
-        {
-          id: Date.now(),
-          name,
-          description,
-          instructor,
-          image,
-          sessions: 0,
-          certificateEnabled: true,
-        },
-      ];
+      closeWorkshopModal();
+    } catch (error) {
+      setActionStatus({ type: 'error', message: error?.message || 'Could not save the workshop.' });
     }
-
-    setWorkshops(updated);
-    saveWorkshops(updated);
-    closeWorkshopModal();
   };
 
-  const handleDeleteWorkshop = (id) => {
+  const handleDeleteWorkshop = async (id) => {
     if (!can('delete_workshop')) {
       alert("You don't have permission to delete workshops.");
       return;
@@ -297,10 +294,14 @@ export default function CoursesWorkshopsManagementPage() {
       return;
     }
     if (!window.confirm(`Delete "${workshop.name}"? This cannot be undone.`)) return;
-    const updated = workshops.filter((item) => String(item.id) !== String(id));
-    setWorkshops(updated);
-    saveWorkshops(updated);
-    setOpenWorkshopMenuId(null);
+    try {
+      await deleteWorkshop(id);
+      setWorkshops((prev) => prev.filter((item) => String(item.id) !== String(id)));
+      setOpenWorkshopMenuId(null);
+      setActionStatus({ type: 'success', message: `Workshop "${workshop.name}" deleted.` });
+    } catch (error) {
+      setActionStatus({ type: 'error', message: error?.message || 'Could not delete the workshop.' });
+    }
   };
 
   return (
@@ -313,6 +314,22 @@ export default function CoursesWorkshopsManagementPage() {
           <h1>Courses &amp; Workshops</h1>
           <p>Create and manage courses and workshops for your committee.</p>
         </section>
+
+        {loading && (
+          <p className="api-status api-status--loading" role="status" aria-live="polite">
+            Loading courses and workshops from the backend…
+          </p>
+        )}
+        {loadError && (
+          <p className="api-status api-status--error" role="alert">
+            {loadError}
+          </p>
+        )}
+        {actionStatus && (
+          <p className={`api-status api-status--${actionStatus.type}`} role="status">
+            {actionStatus.message}
+          </p>
+        )}
 
         <section className="management-section courses-section">
           <div className="page-header">
@@ -351,7 +368,9 @@ export default function CoursesWorkshopsManagementPage() {
           </div>
 
           <section className="courses-grid" id="coursesGrid">
-            {filteredCourses.length > 0 ? (
+            {loading ? (
+              <p className="grid-empty">Loading courses…</p>
+            ) : filteredCourses.length > 0 ? (
               filteredCourses.map((course) => {
                 const isMenuOpen = String(openCourseMenuId) === String(course.id);
                 return (
@@ -488,9 +507,11 @@ export default function CoursesWorkshopsManagementPage() {
                 id="workshopsGrid"
                 aria-live="polite"
               >
-                {filteredWorkshops.map((workshop) => {
+                {loading ? (
+                  <p className="grid-empty">Loading workshops…</p>
+                ) : filteredWorkshops.map((workshop) => {
                   const isMenuOpen = String(openWorkshopMenuId) === String(workshop.id);
-                  const sessionNum = Number(workshop.sessions) || 0;
+                  const sessionNum = Number(workshop.sessionsCount ?? workshop.sessions ?? 0) || 0;
                   return (
                     <article className="course-card workshop-card" key={workshop.id}>
                       <img
@@ -567,7 +588,7 @@ export default function CoursesWorkshopsManagementPage() {
                 })}
               </section>
 
-              {filteredWorkshops.length === 0 && (
+              {!loading && filteredWorkshops.length === 0 && (
                 <div className="empty-state" id="emptyState">
                   <h3>No workshops found</h3>
                   <p>Try a different search, or add a workshop.</p>

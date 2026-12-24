@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
   can,
   canAll,
@@ -9,56 +9,103 @@ import {
   isQCUser,
   isSecretary,
   isVP,
+  mapBackendUser,
 } from '../services/authService';
-import { authenticateUser } from '../services/mockUsers';
-
-const SESSION_STORAGE_KEY = 'aiche.sessionUser.v1';
-
-function readStoredSessionUser() {
-  try {
-    const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
-    if (raw) {
-      return JSON.parse(raw);
-    }
-  } catch (err) {
-    console.warn('Could not read sessionStorage user', err);
-  }
-  return null;
-}
-
-function writeStoredSessionUser(user) {
-  try {
-    if (user) {
-      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(user));
-    } else {
-      sessionStorage.removeItem(SESSION_STORAGE_KEY);
-    }
-  } catch (err) {
-    console.warn('Could not write sessionStorage user', err);
-  }
-}
+import {
+  clearAccessToken,
+  getAccessToken,
+  setAccessToken,
+  UNAUTHORIZED_EVENT,
+} from '../services/apiClient';
+import { fetchCurrentUser, loginRequest, signupRequest } from '../services/authApi';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [currentUser, setCurrentUserState] = useState(() => readStoredSessionUser());
+  const [currentUser, setCurrentUserState] = useState(null);
+  const [authReady, setAuthReady] = useState(() => !getAccessToken());
+
+  // Hydrate the session from GET /api/auth/me when a token is present.
+  useEffect(() => {
+    let cancelled = false;
+    const token = getAccessToken();
+    if (!token) {
+      setAuthReady(true);
+      return undefined;
+    }
+    fetchCurrentUser()
+      .then((user) => {
+        if (cancelled) return;
+        setCurrentUserState(mapBackendUser(user));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        clearAccessToken();
+        setCurrentUserState(null);
+      })
+      .finally(() => {
+        if (!cancelled) setAuthReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Any API 401 clears the in-memory session as well.
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      clearAccessToken();
+      setCurrentUserState(null);
+    };
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+  }, []);
 
   const setCurrentUser = (user) => {
-    writeStoredSessionUser(user);
     setCurrentUserState(user);
   };
 
-  const login = (identifier, password) => {
-    const matched = authenticateUser(identifier, password);
-    if (!matched) {
-      return { ok: false, error: 'Invalid email/username or password.' };
+  const login = async (identifier, password) => {
+    try {
+      const token = await loginRequest(String(identifier || '').trim(), password);
+      if (!token?.access_token) {
+        return { ok: false, error: 'Login failed: no access token returned.' };
+      }
+      setAccessToken(token.access_token);
+      const user = mapBackendUser(await fetchCurrentUser());
+      setCurrentUserState(user);
+      setAuthReady(true);
+      return { ok: true, user };
+    } catch (error) {
+      clearAccessToken();
+      setCurrentUserState(null);
+      return {
+        ok: false,
+        error:
+          error?.status === 401
+            ? 'Invalid username/email or password.'
+            : error?.message || 'Could not sign in. Please try again.',
+      };
     }
-    setCurrentUser(matched);
-    return { ok: true, user: matched };
+  };
+
+  const signup = async ({ full_name, username, email, password }) => {
+    try {
+      await signupRequest({ full_name, username, email, password });
+      const result = await login(username, password);
+      if (!result.ok) return result;
+      return result;
+    } catch (error) {
+      return {
+        ok: false,
+        error: error?.message || 'Could not create the account. Please try again.',
+      };
+    }
   };
 
   const logout = () => {
-    setCurrentUser(null);
+    clearAccessToken();
+    setCurrentUserState(null);
   };
 
   const navRole = currentUser?.navRole || 'guest';
@@ -66,8 +113,10 @@ export function AuthProvider({ children }) {
   const value = useMemo(
     () => ({
       currentUser,
+      authReady,
       setCurrentUser,
       login,
+      signup,
       logout,
       navRole,
       can: (permissionKey) => can(currentUser, permissionKey),
@@ -80,7 +129,7 @@ export function AuthProvider({ children }) {
       isVP: () => isVP(currentUser),
       isSecretary: () => isSecretary(currentUser),
     }),
-    [currentUser, navRole],
+    [currentUser, authReady, navRole],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -187,3 +187,160 @@ export function pointsForMember(member) {
     Number(member.bonus || 0)
   );
 }
+
+// ============================================================
+// BACKEND SESSIONS (verified against /openapi.json)
+// GET/POST /api/sessions/, GET /api/sessions/{id},
+// POST /api/sessions/{id}/scoring.
+// Update/delete and linked tasks are not documented, so those
+// fields are kept in a separate local overlay (LOCAL_KEYS.sessionExtras).
+// ============================================================
+
+import {
+  createSessionRequest,
+  getSessionRequest,
+  listSessionsRequest,
+  saveSessionScoringRequest,
+} from './sessionsApi';
+import { LOCAL_KEYS, readLocalMap, writeLocalMap } from './localData';
+
+function statusLabelFromApi(status) {
+  const normalized = String(status || 'scheduled').toLowerCase();
+  if (normalized === 'completed') return 'Completed';
+  if (normalized === 'in_progress' || normalized === 'in progress') return 'In Progress';
+  if (normalized === 'cancelled' || normalized === 'canceled') return 'Cancelled';
+  return 'Upcoming';
+}
+
+function statusPayloadFromLabel(label) {
+  if (label === 'Completed') return 'completed';
+  if (label === 'In Progress') return 'in_progress';
+  return 'scheduled';
+}
+
+function formatTimeFromIso(raw) {
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+}
+
+function isoFromFormDate(date, time) {
+  const timeMatch = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec((time || '').trim());
+  let hours = 12;
+  let minutes = 0;
+  if (timeMatch) {
+    hours = Number(timeMatch[1]);
+    minutes = Number(timeMatch[2]);
+    const suffix = (timeMatch[3] || '').toUpperCase();
+    if (suffix === 'PM' && hours < 12) hours += 12;
+    if (suffix === 'AM' && hours === 12) hours = 0;
+  }
+  const composed = `${date}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`;
+  const parsed = new Date(composed);
+  if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  const fallback = new Date(date);
+  return Number.isNaN(fallback.getTime()) ? date : fallback.toISOString();
+}
+
+export function mapBackendSessionFromApi(session, extras = {}) {
+  const rawDate = session.date || '';
+  const merged = { ...extras };
+  return {
+    id: `api_${session.id}`,
+    backendId: session.id,
+    source: 'backend',
+    type: 'session',
+    title: merged.title ?? session.title,
+    description: merged.description ?? session.description ?? '',
+    date: merged.date ?? rawDate.slice(0, 10),
+    rawDate,
+    time: merged.time ?? formatTimeFromIso(rawDate),
+    deadline: '',
+    sessionId: '',
+    material: merged.material ?? '',
+    materialFileName: merged.materialFileName ?? '',
+    owner: merged.owner || `Committee #${session.committee_id}`,
+    visibility:
+      (merged.visibility ?? session.visibility) === 'public' ? 'public' : 'specific',
+    targetCommittees: Array.isArray(merged.targetCommittees) ? merged.targetCommittees : [],
+    status: merged.status ?? statusLabelFromApi(session.status),
+    committeeId: session.committee_id,
+    createdBy: session.created_by,
+    localOverlay: Object.keys(extras).length > 0,
+  };
+}
+
+export async function listBackendSessions() {
+  const data = await listSessionsRequest();
+  const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+  const overlays = readLocalMap(LOCAL_KEYS.sessionExtras);
+  return items.map((session) => mapBackendSessionFromApi(session, overlays[`api_${session.id}`] || {}));
+}
+
+export async function createBackendSession(form, owner) {
+  const payload = {
+    title: form.title.trim(),
+    description: form.description.trim(),
+    date: isoFromFormDate(form.date, form.time),
+    visibility: form.visibility === 'public' ? 'public' : 'specific',
+    status: statusPayloadFromLabel(form.status),
+  };
+  const created = await createSessionRequest(payload);
+  const id = `api_${created.id}`;
+  const extras = {
+    time: form.time || '',
+    material: form.material || '',
+    materialFileName: form.materialFileName || '',
+    owner: owner || `Committee #${created.committee_id}`,
+    targetCommittees:
+      form.visibility === 'public' ? [] : [...(form.targetCommittees || [])],
+    status: form.status || 'Upcoming',
+  };
+  // Only store the unsupported fields locally; backend remains the source of truth.
+  const overlays = readLocalMap(LOCAL_KEYS.sessionExtras);
+  overlays[id] = extras;
+  writeLocalMap(LOCAL_KEYS.sessionExtras, overlays);
+  return mapBackendSessionFromApi(created, extras);
+}
+
+export function overlayBackendSession(session, form) {
+  const overlays = readLocalMap(LOCAL_KEYS.sessionExtras);
+  const extras = {
+    title: form.title.trim(),
+    description: form.description.trim(),
+    date: form.date,
+    time: form.type === 'session' ? form.time : '',
+    material: form.material || '',
+    materialFileName: form.materialFileName || '',
+    owner: form.owner,
+    targetCommittees:
+      form.visibility === 'public' ? [] : [...(form.targetCommittees || [])],
+    status: form.status || 'Upcoming',
+    visibility: form.visibility,
+  };
+  overlays[session.id] = extras;
+  if (!writeLocalMap(LOCAL_KEYS.sessionExtras, overlays)) {
+    throw new Error('Could not save the local session overlay in browser storage.');
+  }
+  return mapBackendSessionFromApi(
+    {
+      id: session.backendId,
+      committee_id: session.committeeId,
+      title: session.title,
+      description: session.description,
+      date: session.rawDate,
+      visibility: session.visibility,
+      status: session.status,
+      created_by: session.createdBy,
+    },
+    extras,
+  );
+}
+
+export async function getBackendSessionDetail(backendId) {
+  return getSessionRequest(backendId);
+}
+
+export async function saveBackendSessionScoring(backendId, payload) {
+  return saveSessionScoringRequest(backendId, payload);
+}

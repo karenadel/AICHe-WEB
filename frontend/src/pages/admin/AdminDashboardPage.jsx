@@ -1,10 +1,11 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../../components/navbar/Navbar';
 import Footer from '../../components/footer/Footer';
 import { useAuth } from '../../context/AuthContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { quickActionsConfig } from '../../services/authService';
-import { getDashboardStats, getRecentActivity } from '../../services/dashboardService';
+import { fetchDashboardStats, fetchRecentActivity } from '../../services/dashboardService';
 import '../../styles/components/admin-layout.css';
 import '../../styles/pages/admin/dashboard.css';
 
@@ -33,8 +34,37 @@ export default function AdminDashboardPage() {
     roleLabel = 'Secretary';
   }
 
-  const stats = getDashboardStats();
-  const activities = getRecentActivity();
+  const [stats, setStats] = useState([]);
+  const [activities, setActivities] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setLoadError('');
+      try {
+        const [nextStats, nextActivities] = await Promise.all([
+          fetchDashboardStats(),
+          fetchRecentActivity(),
+        ]);
+        if (cancelled) return;
+        setStats(nextStats);
+        setActivities(nextActivities);
+      } catch (error) {
+        if (cancelled) return;
+        setLoadError(
+          error?.status === 401
+            ? 'Your session has expired. Please sign in again.'
+            : error?.message || 'Could not load dashboard data from the backend.',
+        );
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   const memberToolLinks = [
     {
@@ -79,6 +109,21 @@ export default function AdminDashboardPage() {
           </div>
         </section>
 
+        {(loading || loadError) && (
+          <div className="api-status-stack">
+            {loading && (
+              <p className="api-status api-status--loading" role="status">
+                Loading dashboard statistics…
+              </p>
+            )}
+            {loadError && (
+              <p className="api-status api-status--error" role="alert">
+                {loadError}
+              </p>
+            )}
+          </div>
+        )}
+
         {memberToolLinks.length > 0 && (
           <section className="dashboard__section member-tools" id="memberTools">
             <div className="section-heading">
@@ -114,7 +159,9 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="dashboard__stats" id="statsGrid">
-            {stats.length > 0 ? (
+            {loading ? (
+              <p className="activity-empty">Loading statistics…</p>
+            ) : stats.length > 0 ? (
               stats.map((stat) => (
                 <div className="stat-card" key={stat.label}>
                   <div className={`stat-icon ${stat.iconClass}`} aria-hidden="true"></div>
@@ -173,9 +220,11 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="activity-list" id="activityList">
-            {activities.length > 0 ? (
+            {loading ? (
+              <p className="activity-empty">Loading recent activity…</p>
+            ) : activities.length > 0 ? (
               activities.map((item, idx) => (
-                <div key={idx} className={`activity-item activity-item--${item.type}`}>
+                <div key={item.id || idx} className={`activity-item activity-item--${item.type}`}>
                   <p className="activity-message">{item.message}</p>
                   <span className="activity-time">{item.created_at}</span>
                 </div>

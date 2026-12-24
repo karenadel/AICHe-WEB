@@ -1,0 +1,55 @@
+/* Shared loading / empty / error status helpers for backend-integrated views. */
+.api-status {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  border: 1px solid transparent;
+}
+
+.api-status--loading {
+  background: #eef4ff;
+  border-color: #c7dcff;
+  color: #1d4e89;
+}
+
+.api-status--error {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b42318;
+}
+
+.api-status--success {
+  background: #ecfdf3;
+  border-color: #abefc6;
+  color: #067647;
+}
+
+.api-status--info {
+  background: #fff7e0;
+  border-color: #f7d97a;
+  color: #785a00;
+}
+
+.api-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.api-badge--backend {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.api-badge--local {
+  background: #fef3c7;
+  color: #92400e;
+}

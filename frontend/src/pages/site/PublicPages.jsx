@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Page, useStored } from './kit';
 import { useAuth } from '../../context/AuthContext';
-import { COURSE_STORAGE_KEY, seedCourses } from '../../services/coursesService';
-import { WORKSHOP_STORAGE_KEY, seedWorkshops } from '../../services/workshopsService';
+import { listCourses } from '../../services/coursesService';
+import { listWorkshops } from '../../services/workshopsService';
+import { createEventRequest, listEventsRequest, registerForEventRequest } from '../../services/eventsApi';
 
 function getDateParts(value) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
@@ -17,12 +18,34 @@ function getDateParts(value) {
 export function CatalogPage() {
   const [tab, setTab] = useState('All');
   const [open, setOpen] = useState(null);
-  const [courses] = useStored(COURSE_STORAGE_KEY, seedCourses);
-  const [workshops] = useStored(WORKSHOP_STORAGE_KEY, seedWorkshops);
+  const [courses, setCourses] = useState([]);
+  const [workshops, setWorkshops] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [enrolled, setEnrolled] = useStored('aiche.enrollments.v1', {});
   const { currentUser } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setLoadError('');
+      try {
+        const [nextCourses, nextWorkshops] = await Promise.all([listCourses(), listWorkshops()]);
+        if (cancelled) return;
+        setCourses(nextCourses);
+        setWorkshops(nextWorkshops);
+      } catch (error) {
+        if (!cancelled) setLoadError(error?.message || 'Could not load the catalog.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   const items = [
     ...(tab !== 'Workshops' ? courses.map((c) => ({ ...c, type: 'Course' })) : []),
     ...(tab !== 'Courses' ? workshops.map((w) => ({ ...w, type: 'Workshop' })) : []),
@@ -52,85 +75,161 @@ export function CatalogPage() {
           </button>
         ))}
       </div>
-      <div className="site-grid site-grid--cards">
-        {items.map((item) => {
-          const id = `${item.type}-${item.id}`;
-          const isCourse = item.type === 'Course';
-          return (
-            <article className="site-card" key={id}>
-              <div className="site-card__media">
-                <img src={item.image} alt={item.name} loading="lazy" />
-                <span className={`site-badge ${isCourse ? 'site-badge--course' : 'site-badge--workshop'}`}>
-                  {item.type}
-                </span>
-              </div>
-              <div className="site-card__body">
-                <h2>{item.name}</h2>
-                <p className="site-card__text">{item.description}</p>
-                {open === id && (
-                  <div className="site-card__details">
-                    <p>
-                      <i className="fa-solid fa-user-tie"></i>
-                      Instructor: {item.instructor}
-                    </p>
-                    <p>
-                      <i className={isCourse ? 'fa-solid fa-signal' : 'fa-regular fa-calendar-days'}></i>
-                      {isCourse
-                        ? `${item.level}, ${item.duration}`
-                        : `Sessions: ${Array.isArray(item.sessions) ? item.sessions.length : item.sessions}`}
-                    </p>
-                  </div>
-                )}
-                <div className="site-card__actions">
-                  <button
-                    type="button"
-                    className="site-btn site-btn--secondary"
-                    onClick={() => setOpen(open === id ? null : id)}
-                  >
-                    <i className={open === id ? 'fa-solid fa-chevron-up' : 'fa-solid fa-circle-info'}></i>
-                    {open === id ? 'Hide details' : 'View details'}
-                  </button>
-                  <button
-                    type="button"
-                    className="site-btn site-btn--primary"
-                    disabled={mine.includes(id)}
-                    onClick={() => enroll(id)}
-                  >
-                    <i className={mine.includes(id) ? 'fa-solid fa-circle-check' : 'fa-solid fa-arrow-right'}></i>
-                    {mine.includes(id) ? 'Enrolled' : 'Enroll'}
-                  </button>
+      <p className="api-status api-status--info">
+        Enrollment is saved in this browser only; the backend does not document an enrollment endpoint.
+      </p>
+      {loading && <p className="api-status api-status--loading" role="status">Loading catalog…</p>}
+      {loadError && <p className="api-status api-status--error" role="alert">{loadError}</p>}
+      {!loading && !loadError && items.length === 0 ? (
+        <p className="site-empty">No courses or workshops are available yet.</p>
+      ) : (
+        <div className="site-grid site-grid--cards">
+          {items.map((item) => {
+            const id = `${item.type}-${item.id}`;
+            const isCourse = item.type === 'Course';
+            return (
+              <article className="site-card" key={id}>
+                <div className="site-card__media">
+                  <img src={item.image} alt={item.name} loading="lazy" />
+                  <span className={`site-badge ${isCourse ? 'site-badge--course' : 'site-badge--workshop'}`}>
+                    {item.type}
+                  </span>
                 </div>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+                <div className="site-card__body">
+                  <h2>{item.name}</h2>
+                  <p className="site-card__text">{item.description}</p>
+                  {open === id && (
+                    <div className="site-card__details">
+                      <p>
+                        <i className="fa-solid fa-user-tie"></i>
+                        Instructor: {item.instructor || '—'}
+                      </p>
+                      <p>
+                        <i className={isCourse ? 'fa-solid fa-signal' : 'fa-regular fa-calendar-days'}></i>
+                        {isCourse
+                          ? `${item.level}, ${item.duration}`
+                          : `Sessions: ${Array.isArray(item.sessions) ? item.sessions.length : item.sessions}`}
+                      </p>
+                    </div>
+                  )}
+                  <div className="site-card__actions">
+                    <button
+                      type="button"
+                      className="site-btn site-btn--secondary"
+                      onClick={() => setOpen(open === id ? null : id)}
+                    >
+                      <i className={open === id ? 'fa-solid fa-chevron-up' : 'fa-solid fa-circle-info'}></i>
+                      {open === id ? 'Hide details' : 'View details'}
+                    </button>
+                    <button
+                      type="button"
+                      className="site-btn site-btn--primary"
+                      disabled={mine.includes(id)}
+                      onClick={() => enroll(id)}
+                    >
+                      <i className={mine.includes(id) ? 'fa-solid fa-circle-check' : 'fa-solid fa-arrow-right'}></i>
+                      {mine.includes(id) ? 'Enrolled' : 'Enroll'}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </Page>
   );
 }
 
-const seedEvents = [
-  { id: 1, type: 'Event', name: 'Chapter Opening Day', date: '2027-02-14', place: 'Cairo University', open: true },
-  { id: 2, type: 'Site Visit', name: 'Petrochemical Plant Visit', date: '2027-03-07', place: 'Alexandria', open: false },
-];
+function mapEventFromApi(event) {
+  return {
+    id: event.id,
+    type: event.type || 'Event',
+    name: event.title || '',
+    description: event.description || '',
+    date: String(event.date || '').slice(0, 10),
+    rawDate: event.date,
+    deadline: event.registration_deadline ? String(event.registration_deadline).slice(0, 16) : '',
+    place: event.location || '',
+    status: event.status || null,
+    createdByName: event.created_by_name || '',
+  };
+}
 
 export function EventsPage() {
-  const [events, setEvents] = useStored('aiche.events.v1', seedEvents);
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [regs, setRegs] = useStored('aiche.eventRegs.v1', {});
-  const [form, setForm] = useState({ type: 'Event', name: '', date: '', place: '' });
+  const [form, setForm] = useState({
+    type: 'Event',
+    name: '',
+    description: '',
+    date: '',
+    deadline: '',
+    place: '',
+  });
   const { currentUser, can } = useAuth();
   const navigate = useNavigate();
-  const mine = regs[currentUser?.id] || [];
+  const mine = Array.isArray(regs[currentUser?.id]) ? regs[currentUser.id] : [];
   const today = new Date().toISOString().slice(0, 10);
-  const register = (id) => {
+
+  const loadEvents = async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const data = await listEventsRequest();
+      setEvents(Array.isArray(data) ? data.map(mapEventFromApi) : []);
+    } catch (error) {
+      setLoadError(error?.message || 'Could not load events.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadEvents();
+  }, []);
+
+  const register = async (id) => {
     if (!currentUser) return navigate('/auth', { state: { from: '/events' } });
-    return setRegs({ ...regs, [currentUser.id]: [...mine, id] });
+    setActionError('');
+    try {
+      await registerForEventRequest(id);
+      setRegs({ ...regs, [currentUser.id]: [...mine, id] });
+    } catch (error) {
+      setActionError(error?.message || 'Could not register for this event.');
+    }
+    return undefined;
   };
-  const add = (e) => {
+
+  const add = async (e) => {
     e.preventDefault();
-    setEvents([...events, { ...form, id: Date.now(), open: true }]);
-    setForm({ ...form, name: '', date: '', place: '' });
+    if (submitting) return;
+    setActionError('');
+    setSubmitting(true);
+    try {
+      const date = new Date(`${form.date}T00:00:00`);
+      const deadline = new Date(form.deadline);
+      const created = await createEventRequest({
+        type: form.type,
+        title: form.name.trim(),
+        description: form.description.trim(),
+        date: date.toISOString(),
+        location: form.place.trim(),
+        registration_deadline: deadline.toISOString(),
+      });
+      setEvents((prev) => [...prev, mapEventFromApi(created)]);
+      setForm({ ...form, name: '', description: '', date: '', deadline: '', place: '' });
+    } catch (error) {
+      setActionError(error?.message || 'Could not create the event.');
+    } finally {
+      setSubmitting(false);
+    }
   };
+
   const field = (key, label, type = 'text') => (
     <label className="site-field">
       <span>{label}</span>
@@ -144,6 +243,7 @@ export function EventsPage() {
       />
     </label>
   );
+
   return (
     <Page
       title="Events & Site Visits"
@@ -170,22 +270,36 @@ export function EventsPage() {
               </select>
             </label>
             {field('name', 'Name')}
+            {field('description', 'Description')}
             {field('date', 'Date', 'date')}
+            {field('deadline', 'Registration Deadline', 'datetime-local')}
             {field('place', 'Place')}
-            <button className="site-btn site-btn--primary" type="submit">
-              <i className="fa-solid fa-plus"></i> Add
+            <button className="site-btn site-btn--primary" type="submit" disabled={submitting}>
+              <i className="fa-solid fa-plus"></i> {submitting ? 'Adding…' : 'Add'}
             </button>
           </div>
         </form>
       )}
+      {loading && <p className="api-status api-status--loading" role="status">Loading events…</p>}
+      {loadError && <p className="api-status api-status--error" role="alert">{loadError}</p>}
+      {actionError && <p className="api-status api-status--error" role="alert">{actionError}</p>}
+      {!loading && !loadError && events.length === 0 && (
+        <p className="site-empty">No events or site visits are available yet.</p>
+      )}
       <div className="site-grid site-grid--events">
         {events.map((ev) => {
-          const status = ev.date < today ? 'Finished' : ev.open ? 'Upcoming' : 'Closed Registration';
+          const rawStatus = ev.status
+            ? String(ev.status).toLowerCase()
+            : ev.date < today
+              ? 'finished'
+              : 'upcoming';
+          const status = rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1);
           const done = mine.includes(ev.id);
           const dateParts = getDateParts(ev.date);
-          const typeTone = ev.type === 'Site Visit' ? 'visit' : 'event';
+          const isVisit = /visit/i.test(ev.type);
+          const typeTone = isVisit ? 'visit' : 'event';
           const statusTone =
-            status === 'Upcoming' ? 'upcoming' : status === 'Finished' ? 'finished' : 'closed';
+            rawStatus === 'upcoming' ? 'upcoming' : rawStatus === 'finished' ? 'finished' : 'closed';
           return (
             <article className="site-card site-event-card" key={ev.id}>
               <div className="site-event-card__top">
@@ -206,6 +320,7 @@ export function EventsPage() {
               </div>
               <div className="site-card__body">
                 <h2>{ev.name}</h2>
+                {ev.description && <p className="site-card__text">{ev.description}</p>}
                 <ul className="site-event-meta">
                   <li>
                     <i className="fa-regular fa-calendar-days"></i>
@@ -220,11 +335,11 @@ export function EventsPage() {
                   <button
                     type="button"
                     className="site-btn site-btn--primary"
-                    disabled={done || status !== 'Upcoming'}
+                    disabled={done || rawStatus !== 'upcoming'}
                     onClick={() => register(ev.id)}
                   >
                     <i className={done ? 'fa-solid fa-circle-check' : 'fa-solid fa-arrow-right'}></i>
-                    {done ? 'Registered' : status === 'Upcoming' ? 'Register' : status}
+                    {done ? 'Registered' : rawStatus === 'upcoming' ? 'Register' : status}
                   </button>
                 </div>
               </div>

@@ -8,6 +8,7 @@ import './styles/components/navbar.css';
 import './styles/components/buttons.css';
 import './styles/components/cards.css';
 import './styles/components/tables.css';
+import './styles/components/api-state.css';
 import App from './App.jsx';
 import { ChapterDataError } from './services/chapterValidation';
 

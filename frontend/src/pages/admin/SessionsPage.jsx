@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Navbar from '../../components/navbar/Navbar';
 import { useAuth } from '../../context/AuthContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -19,6 +19,13 @@ import {
   resetChapterStore,
   saveChapterStore,
 } from '../../services/chapterStore';
+import {
+  createBackendSession,
+  getBackendSessionDetail,
+  listBackendSessions,
+  overlayBackendSession,
+  saveBackendSessionScoring,
+} from '../../services/sessionsService';
 import '../../styles/pages/admin/sessions-management.css';
 
 function prettyDate(value) {
@@ -36,7 +43,46 @@ export default function SessionsPage() {
   const { currentUser, hasFullAccess, isQC } = useAuth();
 
   const [store, setStore] = useState(() => readChapterStore());
+  const [backendSessions, setBackendSessions] = useState([]);
+  const [backendLoading, setBackendLoading] = useState(true);
+  const [backendError, setBackendError] = useState('');
+  const [actionStatus, setActionStatus] = useState(null);
+  const [backendDetail, setBackendDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
+  const [scoreForm, setScoreForm] = useState({
+    user_id: '',
+    attendance_status: 'on-time',
+    task_status: 'on-time',
+    engagement_status: 'active',
+    bonus_points: 0,
+  });
+  const [scorePending, setScorePending] = useState(false);
+  const [scoreStatus, setScoreStatus] = useState(null);
   const awardSelections = useAwardSelections();
+
+  useEffect(() => {
+    let cancelled = false;
+    setBackendLoading(true);
+    setBackendError('');
+    listBackendSessions()
+      .then((items) => {
+        if (!cancelled) setBackendSessions(items);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setBackendSessions([]);
+        setBackendError(
+          error?.status === 403
+            ? 'Backend sessions are not available for this account.'
+            : error?.message || 'Could not load sessions from the backend.',
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setBackendLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, []);
   const [activeFilter, setActiveFilter] = useState('all');
   const [addMenuOpen, setAddMenuOpen] = useState(false);
 
@@ -74,10 +120,20 @@ export default function SessionsPage() {
   useModalEscape(editorOpen, () => setEditorOpen(false));
   useModalEscape(detailsOpen, () => setDetailsOpen(false));
 
-  const allItems = [...(store.sessions || []), ...(store.tasks || [])];
+  const allItems = [...backendSessions, ...(store.sessions || []), ...(store.tasks || [])];
 
   const isVisibleToUser = (item) => {
     if (isLeadership || qcUser) return true;
+    if (item.source === 'backend') {
+      if (item.visibility === 'public') return true;
+      const targets = item.targetCommittees || [];
+      if (isMember) return targets.includes(userCommittee) || item.owner === userCommittee;
+      return (
+        item.owner === userCommittee ||
+        targets.includes(userCommittee) ||
+        targets.length === 0
+      );
+    }
     if (isCommitteeAdmin) {
       return (
         item.owner === userCommittee ||
@@ -157,7 +213,7 @@ export default function SessionsPage() {
     });
   };
 
-  const handleEditorSubmit = (event) => {
+  const handleEditorSubmit = async (event) => {
     event.preventDefault();
     const id = editorForm.id;
     const existing = id ? allItems.find((item) => item.id === id) : null;
@@ -173,6 +229,49 @@ export default function SessionsPage() {
     }
     if (editorForm.type === 'task' && !editorForm.deadline) {
       alert('Please choose a deadline for this task.');
+      return;
+    }
+    setActionStatus(null);
+
+    // Backend-managed session: editing uses the clearly separated local overlay
+    // because the backend contract has no session update endpoint.
+    if (existing?.source === 'backend') {
+      try {
+        const updated = overlayBackendSession(existing, editorForm);
+        setBackendSessions((prev) =>
+          prev.map((item) => (String(item.id) === String(updated.id) ? updated : item)),
+        );
+        setActionStatus({
+          type: 'info',
+          message: `"${updated.title}" changes were saved locally. The backend does not support updating sessions, so the original backend values are unchanged.`,
+        });
+        setEditorOpen(false);
+      } catch (error) {
+        setActionStatus({ type: 'error', message: error?.message || 'Could not save the local session edit.' });
+      }
+      return;
+    }
+
+    // New sessions are created on the backend. Unsupported fields (time,
+    // materials, target committees) are stored in the local overlay.
+    if (!existing && editorForm.type === 'session') {
+      try {
+        const created = await createBackendSession(
+          editorForm,
+          isLeadership ? editorForm.owner : userCommittee,
+        );
+        setBackendSessions((prev) => [created, ...prev]);
+        setActionStatus({
+          type: 'success',
+          message: `Session "${created.title}" created on the backend.`,
+        });
+        setEditorOpen(false);
+      } catch (error) {
+        setActionStatus({
+          type: 'error',
+          message: error?.message || 'Could not create the session on the backend.',
+        });
+      }
       return;
     }
 
@@ -216,6 +315,12 @@ export default function SessionsPage() {
 
     if (!saveChapterStore(nextStore)) return;
     setStore(nextStore);
+    setActionStatus({
+      type: 'info',
+      message: editorForm.type === 'task'
+        ? 'Task saved in the local workspace (the backend has no task endpoints).'
+        : 'Local session saved in the local workspace.',
+    });
     setEditorOpen(false);
   };
 
@@ -226,6 +331,31 @@ export default function SessionsPage() {
   };
 
   const selectedItem = allItems.find((entry) => entry.id === selectedItemId) || null;
+  useEffect(() => {
+    let cancelled = false;
+    if (!detailsOpen || selectedItem?.source !== 'backend') {
+      setBackendDetail(null);
+      setDetailError('');
+      setDetailLoading(false);
+      return undefined;
+    }
+    setDetailLoading(true);
+    setDetailError('');
+    getBackendSessionDetail(selectedItem.backendId)
+      .then((data) => {
+        if (!cancelled) setBackendDetail(data);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setBackendDetail(null);
+        setDetailError(error?.message || 'Could not load backend session details.');
+      })
+      .finally(() => {
+        if (!cancelled) setDetailLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [detailsOpen, selectedItemId]);
+
   const linkedTasksForSelected =
     selectedItem?.type === 'session'
       ? (store.tasks || []).filter((t) => t.sessionId === selectedItem.id)
@@ -299,6 +429,43 @@ export default function SessionsPage() {
         ? (store.sessions || []).find((s) => s.id === selectedItem.sessionId) || null
         : null;
 
+  const handleBackendScoreSubmit = async (event) => {
+    event.preventDefault();
+    if (scorePending || selectedItem?.source !== 'backend') return;
+    setScoreStatus(null);
+    const userId = Number(scoreForm.user_id);
+    const bonus = Number(scoreForm.bonus_points || 0);
+    if (!Number.isInteger(userId) || userId <= 0) {
+      setScoreStatus({ type: 'error', message: 'User ID must be a positive integer.' });
+      return;
+    }
+    if (!Number.isInteger(bonus)) {
+      setScoreStatus({ type: 'error', message: 'Bonus points must be an integer.' });
+      return;
+    }
+    setScorePending(true);
+    try {
+      await saveBackendSessionScoring(selectedItem.backendId, {
+        user_id: userId,
+        attendance_status: scoreForm.attendance_status,
+        task_status: scoreForm.task_status,
+        engagement_status: scoreForm.engagement_status,
+        bonus_points: bonus,
+      });
+      const fresh = await getBackendSessionDetail(selectedItem.backendId);
+      setBackendDetail(fresh);
+      setScoreForm((prev) => ({ ...prev, user_id: '' }));
+      setScoreStatus({ type: 'success', message: `Scoring saved for user #${userId}.` });
+    } catch (error) {
+      setScoreStatus({
+        type: 'error',
+        message: error?.message || 'Could not save backend scoring.',
+      });
+    } finally {
+      setScorePending(false);
+    }
+  };
+
   return (
     <div className="page-sessions">
       <Navbar />
@@ -346,6 +513,26 @@ export default function SessionsPage() {
             )}
           </div>
         </section>
+
+        {(backendLoading || backendError || actionStatus) && (
+          <div className="session-status-stack">
+            {backendLoading && (
+              <p className="api-status api-status--loading" role="status">
+                Loading backend sessions…
+              </p>
+            )}
+            {backendError && (
+              <p className="api-status api-status--error" role="alert">
+                {backendError} Local session/task data remains available below.
+              </p>
+            )}
+            {actionStatus && (
+              <p className={`api-status api-status--${actionStatus.type}`} role="status">
+                {actionStatus.message}
+              </p>
+            )}
+          </div>
+        )}
 
         <section className="stats-grid" aria-label="Content totals">
           <article className="stat-card stat-session">
@@ -414,6 +601,14 @@ export default function SessionsPage() {
                     </span>
                     <h3>{item.title}</h3>
                     <span className="visibility-tag">{item.status}</span>
+                    {item.source === 'backend' ? (
+                      <span className="api-badge api-badge--backend">Backend</span>
+                    ) : (
+                      <span className="api-badge api-badge--local">Local workspace</span>
+                    )}
+                    {item.localOverlay && (
+                      <span className="api-badge api-badge--local">Local edit</span>
+                    )}
                   </div>
                   <p className="content-description">
                     {item.description || 'No description added yet.'}
@@ -725,7 +920,14 @@ export default function SessionsPage() {
                 <p className="eyebrow" id="details-type-label">
                   {selectedItem.type.toUpperCase()} DETAILS
                 </p>
-                <h2 id="details-title">{selectedItem.title}</h2>
+                <h2 id="details-title">
+                  {selectedItem.title}
+                  {selectedItem.source === 'backend' ? (
+                    <span className="api-badge api-badge--backend">Backend</span>
+                  ) : (
+                    <span className="api-badge api-badge--local">Local workspace</span>
+                  )}
+                </h2>
               </div>
               <button
                 className="icon-button"
@@ -845,6 +1047,142 @@ export default function SessionsPage() {
                     ? 'Member view: showing your own recorded scores (read-only).'
                     : 'View-only mode: only QC or Leadership can record Attendance, Task scoring, Engagement, and Bonus.'}
               </div>
+              {selectedItem?.source === 'backend' ? (
+                <div className="backend-scoring-panel">
+                  {detailLoading && (
+                    <p className="api-status api-status--loading" role="status">
+                      Loading backend scoring records…
+                    </p>
+                  )}
+                  {detailError && (
+                    <p className="api-status api-status--error" role="alert">
+                      {detailError}
+                    </p>
+                  )}
+                  {!detailLoading && !detailError && (
+                    <>
+                      <p className="api-status api-status--info">
+                        Backend scoring rows from GET /api/sessions/{selectedItem.backendId}. Editing
+                        them requires numeric member IDs, but the backend does not document a members
+                        list endpoint. Local scoring below remains available for local workspace
+                        sessions and tasks.
+                      </p>
+                      <div className="table-scroll">
+                        <table className="scoring-table">
+                          <thead>
+                            <tr>
+                              <th>User ID</th>
+                              <th>Attendance</th>
+                              <th>Task</th>
+                              <th>Engagement</th>
+                              <th>Bonus</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {(backendDetail?.scoring || []).length > 0 ? (
+                              backendDetail.scoring.map((row) => (
+                                <tr key={row.id}>
+                                  <td>{row.user_id}</td>
+                                  <td>{row.attendance_status}</td>
+                                  <td>{row.task_status}</td>
+                                  <td>{row.engagement_status}</td>
+                                  <td>{row.bonus_points}</td>
+                                </tr>
+                              ))
+                            ) : (
+                              <tr>
+                                <td colSpan={5}>No backend scoring records for this session yet.</td>
+                              </tr>
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                      <form className="backend-score-form" onSubmit={handleBackendScoreSubmit} style={{ marginTop: 14 }}>
+                        <h3>Save scoring</h3>
+                        <p className="note">
+                          POST /api/sessions/{selectedItem.backendId}/scoring requires numeric user IDs and
+                          status strings. Status values below follow the existing frontend scoring codes.
+                        </p>
+                        <div className="form-grid">
+                          <label>
+                            User ID
+                            <input
+                              type="number"
+                              min="1"
+                              step="1"
+                              required
+                              value={scoreForm.user_id}
+                              onChange={(e) =>
+                                setScoreForm((prev) => ({ ...prev, user_id: e.target.value }))
+                              }
+                            />
+                          </label>
+                          <label>
+                            Attendance
+                            <select
+                              value={scoreForm.attendance_status}
+                              onChange={(e) =>
+                                setScoreForm((prev) => ({ ...prev, attendance_status: e.target.value }))
+                              }
+                            >
+                              <option value="on-time">On time</option>
+                              <option value="late-15">Late up to 15 min</option>
+                              <option value="late-over-15">Late over 15 min</option>
+                              <option value="absent-excused">Absent (excused)</option>
+                              <option value="absent-unexcused">Absent (unexcused)</option>
+                            </select>
+                          </label>
+                          <label>
+                            Task
+                            <select
+                              value={scoreForm.task_status}
+                              onChange={(e) =>
+                                setScoreForm((prev) => ({ ...prev, task_status: e.target.value }))
+                              }
+                            >
+                              <option value="on-time">On time</option>
+                              <option value="late">Late</option>
+                              <option value="not-submitted">Not submitted</option>
+                            </select>
+                          </label>
+                          <label>
+                            Engagement
+                            <select
+                              value={scoreForm.engagement_status}
+                              onChange={(e) =>
+                                setScoreForm((prev) => ({ ...prev, engagement_status: e.target.value }))
+                              }
+                            >
+                              <option value="active">Engaged</option>
+                              <option value="not-engaged">Not engaged</option>
+                            </select>
+                          </label>
+                          <label>
+                            Bonus points
+                            <input
+                              type="number"
+                              step="1"
+                              value={scoreForm.bonus_points}
+                              onChange={(e) =>
+                                setScoreForm((prev) => ({ ...prev, bonus_points: e.target.value }))
+                              }
+                            />
+                          </label>
+                        </div>
+                        <button type="submit" className="button button-primary" disabled={scorePending}>
+                          {scorePending ? 'Saving…' : 'Save scoring'}
+                        </button>
+                        {scoreStatus && (
+                          <p className={`api-status api-status--${scoreStatus.type}`} role="status">
+                            {scoreStatus.message}
+                          </p>
+                        )}
+                      </form>
+                    </>
+                  )}
+                </div>
+              ) : (
+              <>
               <div className="table-scroll">
                 <table className="scoring-table">
                   <thead>
@@ -1056,6 +1394,8 @@ export default function SessionsPage() {
                 Fixed points — Meeting: on time +2, ≤15m +1, &gt;15m 0, excused 0,
                 unexcused −1 · Task: on time +2, late 0, not submitted −1 · Engagement: +1.
               </p>
+              </>
+              )}
             </div>
 
             <div className="form-actions details-actions">

@@ -1,72 +1,61 @@
 // ============================================================
 // ADMIN DASHBOARD SERVICE
-// Migrated from js/pages/admin/dashboard.js
+// Backend integration for GET /api/dashboard/stats and
+// GET /api/dashboard/recent-activity.
 //
-// TODO(Backend):
-// Replace mockStats with GET /dashboard/stats
-// Replace mockActivity with GET /dashboard/recent-activity
+// OpenAPI leaves both response schemas undocumented ({}). The keys
+// below match the verified live response:
+//   stats:    { students, members, courses, workshops, events, site_visits }
+//   activity: [{ id, type, message, created_at }]
 // ============================================================
 
-export const mockStats = [
-  {
-    label: 'Total Students',
-    value: 248,
-    iconClass: 'stat-icon--students',
-  },
-  {
-    label: 'Total Members',
-    value: 96,
-    iconClass: 'stat-icon--members',
-  },
-  {
-    label: 'Total Courses',
-    value: 18,
-    iconClass: 'stat-icon--courses',
-  },
-  {
-    label: 'Total Workshops',
-    value: 12,
-    iconClass: 'stat-icon--workshops',
-  },
-  {
-    label: 'Total Events',
-    value: 15,
-    iconClass: 'stat-icon--events',
-  },
-  {
-    label: 'Total Site Visits',
-    value: 6,
-    iconClass: 'stat-icon--sitevisits',
-  },
+import { getDashboardStatsRequest, getRecentActivityRequest } from './dashboardApi';
+
+const STAT_DEFINITIONS = [
+  { key: 'students', label: 'Total Students', iconClass: 'stat-icon--students' },
+  { key: 'members', label: 'Total Members', iconClass: 'stat-icon--members' },
+  { key: 'courses', label: 'Total Courses', iconClass: 'stat-icon--courses' },
+  { key: 'workshops', label: 'Total Workshops', iconClass: 'stat-icon--workshops' },
+  { key: 'events', label: 'Total Events', iconClass: 'stat-icon--events' },
+  { key: 'site_visits', label: 'Total Site Visits', iconClass: 'stat-icon--sitevisits' },
 ];
 
-export const mockActivity = [
-  {
-    type: 'student',
-    message: 'New student enrolled — Ahmed Mohamed',
-    created_at: '10 minutes ago',
-  },
-  {
-    type: 'session',
-    message: 'Web Development Committee added a new session',
-    created_at: '35 minutes ago',
-  },
-  {
-    type: 'event',
-    message: 'Marketing Committee registered a new event',
-    created_at: '1 hour ago',
-  },
-  {
-    type: 'task',
-    message: 'Technical Committee added a task',
-    created_at: '2 hours ago',
-  },
-];
-
-export function getDashboardStats() {
-  return mockStats;
+export function mapStatsFromApi(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return [];
+  return STAT_DEFINITIONS.filter((def) => data[def.key] !== undefined).map((def) => ({
+    label: def.label,
+    value: data[def.key],
+    iconClass: def.iconClass,
+  }));
 }
 
-export function getRecentActivity() {
-  return mockActivity;
+export function formatActivityTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+export function mapActivityFromApi(data) {
+  const list = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
+  return list.map((item) => ({
+    id: item.id,
+    type: item.type || 'activity',
+    message: item.message || '',
+    created_at: formatActivityTime(item.created_at),
+  }));
+}
+
+export async function fetchDashboardStats() {
+  return mapStatsFromApi(await getDashboardStatsRequest());
+}
+
+export async function fetchRecentActivity() {
+  return mapActivityFromApi(await getRecentActivityRequest());
 }

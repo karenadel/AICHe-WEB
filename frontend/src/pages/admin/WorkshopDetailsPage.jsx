@@ -7,10 +7,13 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useModalEscape } from '../../hooks/useModalEscape';
 import { usePermissionGuard } from '../../hooks/usePermissionGuard';
 import {
-  getWorkshopDetailsById,
-  loadWorkshops,
-  saveWorkshops,
+  addWorkshopSession,
+  deleteWorkshop,
+  deleteWorkshopSession,
+  getWorkshopById,
+  updateWorkshop,
 } from '../../services/workshopsService';
+import { LOCAL_KEYS, readLocalMap, writeLocalMap } from '../../services/localData';
 import '../../styles/components/admin-layout.css';
 import '../../styles/pages/admin/workshop-management-details.css';
 
@@ -45,7 +48,10 @@ export default function WorkshopDetailsPage() {
   const navigate = useNavigate();
 
   const workshopId = searchParams.get('id');
-  const [workshop, setWorkshop] = useState(() => getWorkshopDetailsById(workshopId));
+  const [workshop, setWorkshop] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [actionStatus, setActionStatus] = useState(null);
 
   const [sessionModalOpen, setSessionModalOpen] = useState(false);
   const [editingSessionId, setEditingSessionId] = useState(null);
@@ -65,11 +71,39 @@ export default function WorkshopDetailsPage() {
     name: '',
     description: '',
     instructor: '',
+    image: '',
   });
   const workshopNameRef = useRef(null);
 
   useEffect(() => {
-    setWorkshop(getWorkshopDetailsById(workshopId));
+    let cancelled = false;
+    if (!workshopId) {
+      setWorkshop(null);
+      setLoading(false);
+      return undefined;
+    }
+    setLoading(true);
+    setLoadError('');
+    getWorkshopById(workshopId)
+      .then((data) => {
+        if (cancelled) return;
+        const edits = readLocalMap(LOCAL_KEYS.workshopSessionEdits);
+        const sessions = (data?.sessions || []).map((session) =>
+          edits[session.id] ? { ...session, ...edits[session.id], localEdit: true } : session,
+        );
+        setWorkshop(data ? { ...data, sessions } : null);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setWorkshop(null);
+        setLoadError(error?.message || 'Could not load the workshop.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [workshopId]);
 
   useEffect(() => {
@@ -101,6 +135,7 @@ export default function WorkshopDetailsPage() {
       name: '',
       description: '',
       instructor: '',
+      image: '',
     });
   };
 
@@ -124,7 +159,7 @@ export default function WorkshopDetailsPage() {
     setTimeout(() => sessionTitleRef.current?.focus(), 0);
   };
 
-  const handleSessionSubmit = (event) => {
+  const handleSessionSubmit = async (event) => {
     event.preventDefault();
     if (!workshop) return;
 
@@ -163,7 +198,6 @@ export default function WorkshopDetailsPage() {
       return;
     }
 
-    let nextSessions;
     if (editingSessionId !== null) {
       if (!can('edit_workshop_session')) {
         alert("You don't have permission to edit sessions.");
@@ -176,21 +210,46 @@ export default function WorkshopDetailsPage() {
         alert('Session not found.');
         return;
       }
-      nextSessions = workshop.sessions.map((item) =>
-        String(item.id) === String(editingSessionId) ? { ...item, ...sessionData } : item,
-      );
-      alert('Session updated successfully.');
-    } else {
-      if (!can('add_workshop_session')) {
-        alert("You don't have permission to add sessions.");
+      // The backend only documents add/delete for workshop sessions, so edits are
+      // preserved in a dedicated local overlay and clearly marked in the UI.
+      const edits = readLocalMap(LOCAL_KEYS.workshopSessionEdits);
+      edits[editingSessionId] = sessionData;
+      if (!writeLocalMap(LOCAL_KEYS.workshopSessionEdits, edits)) {
+        alert('Could not save the local session edit in browser storage.');
         return;
       }
-      nextSessions = [...workshop.sessions, { id: Date.now(), ...sessionData }];
-      alert('Session added successfully.');
+      setWorkshop((prev) => ({
+        ...prev,
+        sessions: prev.sessions.map((item) =>
+          String(item.id) === String(editingSessionId)
+            ? { ...item, ...sessionData, localEdit: true }
+            : item,
+        ),
+      }));
+      setActionStatus({
+        type: 'info',
+        message: 'Session edit saved locally. The backend does not support updating workshop sessions.',
+      });
+      closeSessionModal();
+      return;
     }
 
-    setWorkshop((prev) => ({ ...prev, sessions: nextSessions }));
-    closeSessionModal();
+    if (!can('add_workshop_session')) {
+      alert("You don't have permission to add sessions.");
+      return;
+    }
+    try {
+      const created = await addWorkshopSession(workshop.id, sessionData);
+      setWorkshop((prev) => ({
+        ...prev,
+        sessions: [...prev.sessions, created],
+        sessionsCount: (prev.sessionsCount || prev.sessions.length) + 1,
+      }));
+      setActionStatus({ type: 'success', message: 'Session added to backend.' });
+      closeSessionModal();
+    } catch (error) {
+      setActionStatus({ type: 'error', message: error?.message || 'Could not add the session.' });
+    }
   };
 
   const handleEditSession = (session) => {
@@ -201,17 +260,28 @@ export default function WorkshopDetailsPage() {
     openSessionModal(session);
   };
 
-  const handleDeleteSession = (session) => {
+  const handleDeleteSession = async (session) => {
     if (!can('delete_workshop_session')) {
       alert("You don't have permission to delete sessions.");
       return;
     }
     if (!window.confirm(`Are you sure you want to delete "${session.title}"?`)) return;
-    setWorkshop((prev) => ({
-      ...prev,
-      sessions: prev.sessions.filter((item) => String(item.id) !== String(session.id)),
-    }));
-    alert('Session deleted successfully.');
+    try {
+      await deleteWorkshopSession(workshop.id, session.id);
+      const edits = readLocalMap(LOCAL_KEYS.workshopSessionEdits);
+      if (Object.prototype.hasOwnProperty.call(edits, session.id)) {
+        delete edits[session.id];
+        writeLocalMap(LOCAL_KEYS.workshopSessionEdits, edits);
+      }
+      setWorkshop((prev) => ({
+        ...prev,
+        sessions: prev.sessions.filter((item) => String(item.id) !== String(session.id)),
+        sessionsCount: Math.max(0, (prev.sessionsCount ?? prev.sessions.length) - 1),
+      }));
+      setActionStatus({ type: 'success', message: 'Session deleted.' });
+    } catch (error) {
+      setActionStatus({ type: 'error', message: error?.message || 'Could not delete the session.' });
+    }
   };
 
   const handleOpenEditWorkshop = () => {
@@ -224,12 +294,13 @@ export default function WorkshopDetailsPage() {
       name: workshop.name,
       description: workshop.description,
       instructor: workshop.instructor,
+      image: workshop.imageUrl || '',
     });
     setWorkshopModalOpen(true);
     setTimeout(() => workshopNameRef.current?.focus(), 0);
   };
 
-  const handleWorkshopSubmit = (event) => {
+  const handleWorkshopSubmit = async (event) => {
     event.preventDefault();
     if (!workshop) return;
     if (!can('edit_workshop')) {
@@ -254,27 +325,34 @@ export default function WorkshopDetailsPage() {
       return;
     }
 
-    setWorkshop((prev) => ({ ...prev, name, description, instructor }));
-    const saved = loadWorkshops();
-    const updatedList = saved.map((item) =>
-      Number(item.id) === Number(workshop.id)
-        ? { ...item, name, description, instructor }
-        : item,
-    );
-    saveWorkshops(updatedList);
-    closeWorkshopModal();
-    alert('Workshop updated successfully.');
+    try {
+      const saved = await updateWorkshop(workshop.id, workshopForm);
+      setWorkshop((prev) => ({
+        ...prev,
+        ...saved,
+        sessions: prev.sessions,
+        sessionsCount: prev.sessionsCount,
+      }));
+      setActionStatus({ type: 'success', message: 'Workshop updated successfully.' });
+      closeWorkshopModal();
+    } catch (error) {
+      setActionStatus({ type: 'error', message: error?.message || 'Could not update the workshop.' });
+    }
   };
 
-  const handleDeleteWorkshop = () => {
+  const handleDeleteWorkshop = async () => {
     if (!workshop) return;
     if (!can('delete_workshop')) {
       alert("You don't have permission to delete this workshop.");
       return;
     }
     if (!window.confirm(`Are you sure you want to delete "${workshop.name}"?`)) return;
-    alert('Workshop deleted successfully (mock).');
-    navigate('/admin/courses-workshops');
+    try {
+      await deleteWorkshop(workshop.id);
+      navigate('/admin/courses-workshops');
+    } catch (error) {
+      setActionStatus({ type: 'error', message: error?.message || 'Could not delete the workshop.' });
+    }
   };
 
   return (
@@ -286,7 +364,11 @@ export default function WorkshopDetailsPage() {
           ← Back to Workshops
         </Link>
 
-        {!workshop ? (
+        {loading ? (
+          <p className="api-status api-status--loading" role="status">Loading workshop…</p>
+        ) : loadError ? (
+          <p className="api-status api-status--error" role="alert">{loadError}</p>
+        ) : !workshop ? (
           <section className="dashboard__header">
             <span className="eyebrow"> Workshop Management </span>
             <div className="workshop-header">
@@ -334,6 +416,12 @@ export default function WorkshopDetailsPage() {
                 </div>
               </div>
             </section>
+
+            {actionStatus && (
+              <p className={`api-status api-status--${actionStatus.type}`} role="status">
+                {actionStatus.message}
+              </p>
+            )}
 
             <section className="workshop-info panel">
               <h2>Workshop Info</h2>
@@ -387,7 +475,12 @@ export default function WorkshopDetailsPage() {
                       data-session-id={session.id}
                     >
                       <div className="session-item__content">
-                        <p className="session-item__title">{session.title}</p>
+                        <p className="session-item__title">
+                          {session.title}
+                          {session.localEdit && (
+                            <span className="api-badge api-badge--local">Local edit</span>
+                          )}
+                        </p>
                         <p className="session-item__description">{session.description}</p>
                         <p className="session-item__meta">
                           <span>{formatDate(session.date)}</span>
@@ -442,7 +535,7 @@ export default function WorkshopDetailsPage() {
                   <h2>Certificate</h2>
                 </div>
                 <span className="status-badge status-badge--enabled" id="certificateStatus">
-                  {workshop.certificateEnabled ? 'Enabled' : 'Disabled'}
+                  {workshop.certificateEnabled ? 'Enabled' : 'Not provided by backend'}
                 </span>
               </div>
 

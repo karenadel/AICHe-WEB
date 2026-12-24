@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../../components/navbar/Navbar';
 import MemberSidebar from '../../components/sidebar/MemberSidebar';
@@ -10,6 +10,7 @@ import {
   resetChapterStore,
 } from '../../services/chapterStore';
 import { memberPointScopes } from '../../services/membershipPoints';
+import { fetchBackendUserPoints, formatPointDate } from '../../services/pointsService';
 import '../../styles/components/admin-layout.css';
 import '../../styles/pages/admin/member-progress.css';
 
@@ -18,6 +19,34 @@ export default function PointsPage() {
   const { currentUser, can, hasFullAccess, isQC } = useAuth();
   const [store, setStore] = useState(() => readChapterStore());
   const [scope, setScope] = useState('chapter');
+  const [backendPoints, setBackendPoints] = useState({ loading: true, error: '', total: 0, history: [] });
+
+  useEffect(() => {
+    let cancelled = false;
+    const backendId = currentUser?.backendId;
+    if (!backendId) {
+      setBackendPoints({ loading: false, error: 'No backend user ID is available for this session.', total: 0, history: [] });
+      return undefined;
+    }
+    setBackendPoints((prev) => ({ ...prev, loading: true, error: '' }));
+    fetchBackendUserPoints(backendId)
+      .then((data) => {
+        if (!cancelled) setBackendPoints({ loading: false, error: '', ...data });
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setBackendPoints({
+          loading: false,
+          error:
+            error?.status === 403
+              ? 'Your account is not allowed to read these points from the backend.'
+              : error?.message || 'Could not load backend points.',
+          total: 0,
+          history: [],
+        });
+      });
+    return () => { cancelled = true; };
+  }, [currentUser?.backendId]);
 
   const canView = can('view_points');
   const showAll = hasFullAccess() || isQC();
@@ -70,7 +99,65 @@ export default function PointsPage() {
                 </div>
               </header>
               <section className="panel">
-                <h2>Fixed point rules</h2>
+                <h2>
+                  Your backend points{' '}
+                  <span className="api-badge api-badge--backend">Backend</span>
+                </h2>
+                {backendPoints.loading && (
+                  <p className="api-status api-status--loading" role="status">
+                    Loading your points from the backend…
+                  </p>
+                )}
+                {backendPoints.error && (
+                  <p className="api-status api-status--error" role="alert">
+                    {backendPoints.error}
+                  </p>
+                )}
+                {!backendPoints.loading && !backendPoints.error && (
+                  <>
+                    <p className="api-status api-status--success">
+                      Total points: <strong>{backendPoints.total}</strong>
+                    </p>
+                    {backendPoints.history.length > 0 ? (
+                      <div className="table-wrap">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>Date</th>
+                              <th>Source</th>
+                              <th>Reason</th>
+                              <th>Points</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {backendPoints.history.map((entry) => (
+                              <tr key={entry.id}>
+                                <td>{formatPointDate(entry.createdAt)}</td>
+                                <td>{entry.sourceType}</td>
+                                <td>{entry.reason}</td>
+                                <td>{entry.points > 0 ? `+${entry.points}` : entry.points}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p className="site-empty">No backend point history yet.</p>
+                    )}
+                  </>
+                )}
+              </section>
+
+              <section className="panel">
+                <h2>
+                  Local workspace points{' '}
+                  <span className="api-badge api-badge--local">Local</span>
+                </h2>
+                <p>
+                  These totals include local sessions, tasks, events, and scoring rules. The
+                  backend does not expose a members list or period-scope points endpoint.
+                </p>
+                <h3>Fixed point rules</h3>
                 <ul className="note" style={{ lineHeight: 1.7, paddingLeft: '18px' }}>
                   <li>
                     <strong>Task:</strong> On time +2 · Late 0 · Not submitted −1

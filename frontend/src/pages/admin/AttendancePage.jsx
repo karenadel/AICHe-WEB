@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../../components/navbar/Navbar';
 import MemberSidebar from '../../components/sidebar/MemberSidebar';
@@ -17,6 +17,7 @@ import {
   resetChapterStore,
   saveChapterStore,
 } from '../../services/chapterStore';
+import { listEventsRequest, markEventAttendanceRequest } from '../../services/eventsApi';
 import '../../styles/components/admin-layout.css';
 import '../../styles/pages/admin/member-progress.css';
 
@@ -24,7 +25,75 @@ export default function AttendancePage() {
   useDocumentTitle('Attendance — AIChE Cairo');
   const { currentUser, can, hasFullAccess, isQC } = useAuth();
   const [store, setStore] = useState(() => readChapterStore());
+  const [backendEvents, setBackendEvents] = useState([]);
+  const [backendEventsLoading, setBackendEventsLoading] = useState(true);
+  const [backendEventsError, setBackendEventsError] = useState('');
+  const [attEventId, setAttEventId] = useState('');
+  const [attUserId, setAttUserId] = useState('');
+  const [attStatus, setAttStatus] = useState('attended');
+  const [attPending, setAttPending] = useState(false);
+  const [attResult, setAttResult] = useState(null);
   const awardSelections = useAwardSelections();
+
+  useEffect(() => {
+    let cancelled = false;
+    setBackendEventsLoading(true);
+    setBackendEventsError('');
+    listEventsRequest()
+      .then((data) => {
+        if (cancelled) return;
+        const list = Array.isArray(data) ? data : [];
+        setBackendEvents(list);
+        setAttEventId((prev) =>
+          prev || (list[0]?.id !== undefined ? String(list[0].id) : ''),
+        );
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setBackendEvents([]);
+          setBackendEventsError(error?.message || 'Could not load backend events.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setBackendEventsLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleBackendAttendance = async (event) => {
+    event.preventDefault();
+    if (attPending) return;
+    setAttResult(null);
+    const eventId = Number(attEventId);
+    const userId = Number(attUserId);
+    if (!Number.isInteger(eventId) || eventId <= 0) {
+      setAttResult({ type: 'error', message: 'Choose a backend event.' });
+      return;
+    }
+    if (!Number.isInteger(userId) || userId <= 0) {
+      setAttResult({ type: 'error', message: 'User ID must be a positive integer.' });
+      return;
+    }
+    setAttPending(true);
+    try {
+      await markEventAttendanceRequest(eventId, { user_id: userId, status: attStatus });
+      setAttUserId('');
+      setAttResult({
+        type: 'success',
+        message: `Attendance recorded on the backend for user #${userId} at event #${eventId}.`,
+      });
+    } catch (error) {
+      setAttResult({
+        type: 'error',
+        message:
+          error?.status === 403
+            ? 'Your account is not allowed to record backend event attendance.'
+            : error?.message || 'Could not record backend attendance.',
+      });
+    } finally {
+      setAttPending(false);
+    }
+  };
 
   const canView = can('view_attendance');
   const canEdit = can('edit_attendance') || isQC() || hasFullAccess();
@@ -138,10 +207,14 @@ export default function AttendancePage() {
             <>
               <header className="dashboard__header">
                 <span className="eyebrow">Attendance</span>
-                <h1>Attendance</h1>
+                <h1>
+                  Attendance <span className="api-badge api-badge--local">Local workspace</span>
+                </h1>
                 <p>
                   Record event and session attendance. All changes update member points
-                  and history across the shared store.
+                  and history across the shared store (local workspace data). The backend
+                  event attendance endpoint needs numeric user IDs, and no members list
+                  endpoint is documented, so this page stays local.
                 </p>
                 <div style={{ marginTop: '10px' }}>
                   <button className="action-btn" type="button" onClick={handleReset}>
@@ -301,6 +374,78 @@ export default function AttendancePage() {
                     ? 'Event points: attended +2, excused 0, unexcused −1.'
                     : 'Meeting points: on time +2, late up to 15 min +1, later 0, excused 0, unexcused −1.'}
                 </p>
+              </section>
+
+              <section className="panel">
+                <h2>
+                  Backend event attendance{' '}
+                  <span className="api-badge api-badge--backend">Backend</span>
+                </h2>
+                <p className="api-status api-status--info">
+                  Uses POST /api/events/{{event_id}}/attendance with a numeric user ID. The backend
+                  does not yet expose a members list endpoint, so the user ID must be entered
+                  manually. Local attendance above is not affected.
+                </p>
+                {backendEventsLoading && (
+                  <p className="api-status api-status--loading" role="status">
+                    Loading backend events…
+                  </p>
+                )}
+                {backendEventsError && (
+                  <p className="api-status api-status--error" role="alert">
+                    {backendEventsError}
+                  </p>
+                )}
+                {!backendEventsLoading && !backendEventsError && backendEvents.length === 0 && (
+                  <p className="site-empty">No backend events are available.</p>
+                )}
+                {backendEvents.length > 0 && (
+                  <form onSubmit={handleBackendAttendance}>
+                    <div className="toolbar">
+                      <label>
+                        Backend event
+                        <select
+                          value={attEventId}
+                          onChange={(e) => setAttEventId(e.target.value)}
+                        >
+                          {backendEvents.map((ev) => (
+                            <option key={ev.id} value={ev.id}>
+                              {ev.title} ({String(ev.date || '').slice(0, 10)})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        User ID
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          required
+                          value={attUserId}
+                          onChange={(e) => setAttUserId(e.target.value)}
+                          placeholder="Numeric user ID"
+                        />
+                      </label>
+                      <label>
+                        Status
+                        <select value={attStatus} onChange={(e) => setAttStatus(e.target.value)}>
+                          <option value="attended">Attended</option>
+                          <option value="excused">Excused</option>
+                          <option value="unexcused">Unexcused</option>
+                        </select>
+                      </label>
+                    </div>
+                    <button className="action-btn" type="submit" disabled={attPending}>
+                      {attPending ? 'Recording…' : 'Record backend attendance'}
+                    </button>
+                  </form>
+                )}
+                {attResult && (
+                  <p className={`api-status api-status--${attResult.type}`} role="status">
+                    {attResult.message}
+                  </p>
+                )}
               </section>
             </>
           )}

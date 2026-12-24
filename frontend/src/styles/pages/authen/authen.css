@@ -427,3 +427,74 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* Forgot / reset password dialog */
+.auth-reset-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.auth-reset-card {
+  position: relative;
+  width: min(430px, 100%);
+  padding: 32px 28px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+  color: #0f172a;
+}
+
+.auth-reset-card h1 {
+  margin: 0 0 12px;
+  font-size: 1.5rem;
+  color: #0f172a;
+}
+
+.auth-reset-card p {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+  color: #475569;
+}
+
+.auth-reset-card .input-box {
+  margin-bottom: 12px;
+}
+
+.auth-reset-card .input-box input {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  font-size: 0.92rem;
+}
+
+.auth-reset-card .btn {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.auth-reset-close {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  border: 0;
+  background: transparent;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  color: #64748b;
+}
+
+.auth-reset-success {
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: #ecfdf3;
+  border: 1px solid #abefc6;
+  color: #067647;
+}

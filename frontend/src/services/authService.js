@@ -14,6 +14,7 @@ export const navLinksByRole = {
     { text: 'Home', to: '/guest' },
     { text: 'Workshops & Courses', to: '/workshops-courses' },
     { text: 'Events & Site Visits', to: '/events' },
+    { text: 'Feedback', to: '/feedback' },
     { text: 'About', to: '/about' },
     { text: 'Team', to: '/team' },
     { text: 'Contact Us', to: '/contact' },
@@ -22,6 +23,7 @@ export const navLinksByRole = {
     { text: 'Home', to: '/student' },
     { text: 'Workshops & Courses', to: '/workshops-courses' },
     { text: 'Events & Site Visits', to: '/events' },
+    { text: 'Feedback', to: '/feedback' },
     { text: 'About', to: '/about' },
     { text: 'Team', to: '/team' },
     { text: 'Contact Us', to: '/contact' },
@@ -30,6 +32,7 @@ export const navLinksByRole = {
     { text: 'Home', to: '/member' },
     { text: 'Workshops & Courses', to: '/workshops-courses' },
     { text: 'Events & Site Visits', to: '/events' },
+    { text: 'Feedback', to: '/feedback' },
     { text: 'Sessions', to: '/sessions' },
     { text: 'Database', to: '/database' },
     { text: 'About', to: '/about' },
@@ -40,6 +43,7 @@ export const navLinksByRole = {
     { text: 'Home', to: '/admin/dashboard' },
     { text: 'Workshops & Courses', to: '/admin/courses-workshops' },
     { text: 'Events & Site Visits', to: '/events' },
+    { text: 'Feedback', to: '/admin/feedback' },
     { text: 'Sessions', to: '/admin/sessions' },
     { text: 'Database', to: '/database' },
     { text: 'About', to: '/about' },
@@ -54,14 +58,17 @@ export const userNavLinksByRole = {
     { text: 'Sign Up', to: '/auth?mode=signup' },
   ],
   student: [
+    { text: 'Certificates', to: '/certificates' },
     { text: 'Profile', to: '/student/profile' },
     { text: 'Logout', to: '/guest', action: 'logout' },
   ],
   member: [
+    { text: 'Certificates', to: '/certificates' },
     { text: 'Profile', to: '/member/profile' },
     { text: 'Logout', to: '/guest', action: 'logout' },
   ],
   admin: [
+    { text: 'Certificates', to: '/certificates' },
     { text: 'Dashboard', to: '/admin/dashboard' },
     { text: 'Logout', to: '/guest', action: 'logout' },
   ],
@@ -78,7 +85,7 @@ export const managementConfig = [
   { key: 'view_member_progress', label: 'Member Progress', to: '/admin/member-progress' },
   { key: 'view_attendance', label: 'Attendance', to: '/admin/attendance' },
   { key: 'view_points', label: 'Points', to: '/admin/points' },
-  { key: 'view_feedback', label: 'Feedback Reports', to: '#' },
+  { key: 'view_feedback', label: 'Feedback Reports', to: '/admin/feedback' },
   { key: 'view_access_control', label: 'Access Control', to: '/admin/access' },
 ];
 
@@ -136,4 +143,39 @@ export function isVP(user) {
 
 export function isSecretary(user) {
   return user?.role === 'secretary';
+}
+
+// ============================================================
+// BACKEND USER MAPPING
+// Maps UserOut from GET /api/auth/me to the existing frontend
+// user shape. Backend IDs are integers; `backendId` preserves
+// the numeric ID for endpoints such as /api/points/{user_id}.
+// ============================================================
+
+const ADMIN_ROLE_SET = new Set(['committee_admin', 'president', 'vp', 'secretary']);
+
+export function mapBackendUser(user) {
+  if (!user) return null;
+  const role = user.role || 'student';
+  const navRole =
+    role === 'student' ? 'student' : role === 'member' ? 'member' : ADMIN_ROLE_SET.has(role) ? 'admin' : 'guest';
+  const homeRoute =
+    navRole === 'admin' ? '/admin/dashboard' : navRole === 'member' ? '/member' : navRole === 'student' ? '/student' : '/guest';
+  return {
+    id: String(user.id),
+    backendId: user.id,
+    name: user.full_name || user.username || '',
+    fullName: user.full_name || '',
+    username: user.username || '',
+    email: user.email || '',
+    role,
+    navRole,
+    homeRoute,
+    committee: user.committee ?? null,
+    committeeId: user.committee_id ?? null,
+    committee_id: user.committee_id ?? null,
+    permissions: user.permissions && typeof user.permissions === 'object' ? user.permissions : {},
+    photo: '/assets/images/logo.png',
+    createdAt: user.created_at || null,
+  };
 }

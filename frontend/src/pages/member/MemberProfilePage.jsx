@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import Navbar from '../../components/navbar/Navbar';
 import { useAuth } from '../../context/AuthContext';
@@ -7,6 +7,7 @@ import {
   submitMemberReportDraft,
   getMemberProfileData,
 } from '../../services/memberProfileService';
+import { createMonthlyReportRequest, listMemberReportsRequest } from '../../services/pointsApi';
 import '../../styles/pages/member/member-profile.css';
 
 export default function MemberProfilePage() {
@@ -19,10 +20,43 @@ export default function MemberProfilePage() {
   const [reportFileName, setReportFileName] = useState('');
   const [reportMembershipId, setReportMembershipId] = useState('');
   const [reportError, setReportError] = useState('');
+  const [backendReports, setBackendReports] = useState({ loading: false, error: '', items: [] });
+  const [backendFileUrl, setBackendFileUrl] = useState('');
+  const [backendMonth, setBackendMonth] = useState('November 2026');
+  const [backendUploadPending, setBackendUploadPending] = useState(false);
+  const [backendUploadError, setBackendUploadError] = useState('');
   const fileInputRef = useRef(null);
 
   const canUploadReport = isQC() || hasFullAccess();
   const isMemberViewingSelf = currentUser?.role === 'member' && !memberId;
+  const backendSelfId = currentUser?.backendId && (!memberId || String(memberId) === String(currentUser.id))
+    ? currentUser.backendId
+    : null;
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!backendSelfId) {
+      setBackendReports({ loading: false, error: '', items: [] });
+      return undefined;
+    }
+    setBackendReports({ loading: true, error: '', items: [] });
+    listMemberReportsRequest(backendSelfId)
+      .then((items) => {
+        if (!cancelled) {
+          setBackendReports({ loading: false, error: '', items: Array.isArray(items) ? items : [] });
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setBackendReports({
+            loading: false,
+            error: error?.message || 'Could not load backend monthly reports.',
+            items: [],
+          });
+        }
+      });
+    return () => { cancelled = true; };
+  }, [backendSelfId]);
 
   const {
     member,
@@ -53,6 +87,39 @@ export default function MemberProfilePage() {
       fileInputRef.current.value = '';
     }
     setRefreshTick((t) => t + 1);
+  };
+
+  const handleBackendReportUpload = async (event) => {
+    event.preventDefault();
+    if (backendUploadPending || !backendSelfId) return;
+    setBackendUploadError('');
+    const fileUrl = backendFileUrl.trim();
+    const month = backendMonth.trim();
+    if (!fileUrl || !month) {
+      setBackendUploadError('File URL and month are required.');
+      return;
+    }
+    setBackendUploadPending(true);
+    try {
+      const created = await createMonthlyReportRequest(backendSelfId, {
+        file_url: fileUrl,
+        month,
+      });
+      setBackendReports((prev) => ({
+        loading: false,
+        error: '',
+        items: [created, ...(prev.items || [])],
+      }));
+      setBackendFileUrl('');
+    } catch (error) {
+      setBackendUploadError(
+        error?.status === 403
+          ? 'Your account is not allowed to upload monthly reports.'
+          : error?.message || 'Could not upload the backend monthly report.',
+      );
+    } finally {
+      setBackendUploadPending(false);
+    }
   };
 
   return (
@@ -271,6 +338,94 @@ export default function MemberProfilePage() {
                 </button>
               </form>
             )}
+            {backendSelfId && (
+              <div className="backend-reports" style={{ marginBottom: '16px' }}>
+                <h3>
+                  Backend monthly reports{' '}
+                  <span className="api-badge api-badge--backend">Backend</span>
+                </h3>
+                {canUploadReport && (
+                  <form onSubmit={handleBackendReportUpload} style={{ marginBottom: 12 }}>
+                    <p className="api-status api-status--info">
+                      Upload a report URL through POST /api/reports/members/{backendSelfId}/monthly-report.
+                      The backend has no file-upload endpoint, so provide an existing file URL.
+                    </p>
+                    <input
+                      type="url"
+                      required
+                      placeholder="https://.../report.pdf"
+                      aria-label="Backend report file URL"
+                      value={backendFileUrl}
+                      onChange={(e) => setBackendFileUrl(e.target.value)}
+                      style={{ marginRight: 8, minWidth: 240 }}
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Month (e.g. November 2026)"
+                      aria-label="Backend report month"
+                      value={backendMonth}
+                      onChange={(e) => setBackendMonth(e.target.value)}
+                      style={{ marginRight: 8 }}
+                    />
+                    <button
+                      type="submit"
+                      className="view-button"
+                      disabled={backendUploadPending}
+                    >
+                      <i className="fa-solid fa-upload"></i>{' '}
+                      {backendUploadPending ? 'Uploading…' : 'Upload URL'}
+                    </button>
+                    {backendUploadError && (
+                      <p role="alert" className="api-status api-status--error">
+                        {backendUploadError}
+                      </p>
+                    )}
+                  </form>
+                )}
+                {backendReports.loading && (
+                  <p className="api-status api-status--loading" role="status">
+                    Loading backend reports…
+                  </p>
+                )}
+                {backendReports.error && (
+                  <p className="api-status api-status--error" role="alert">
+                    {backendReports.error}
+                  </p>
+                )}
+                {!backendReports.loading && !backendReports.error && backendReports.items.length === 0 && (
+                  <p className="site-empty">No backend monthly reports yet.</p>
+                )}
+                {backendReports.items.map((report) => (
+                  <div key={report.id} className="report-row">
+                    <span>
+                      {report.month}
+                      <small style={{ display: 'block' }}>
+                        Uploaded {String(report.uploaded_at || '').slice(0, 10)}
+                      </small>
+                    </span>
+                    <span className="status completed">Backend</span>
+                    <a
+                      className="view-button"
+                      href={report.file_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <i className="fa-solid fa-eye"></i> View
+                    </a>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <h3>
+              Local report drafts{' '}
+              <span className="api-badge api-badge--local">Local</span>
+            </h3>
+            <p className="api-status api-status--info">
+              File uploads stay local because the backend has no upload endpoint to produce the
+              required file_url.
+            </p>
             <div className="reports-list">
               <div className="report-row report-heading">
                 <span>Month</span>

@@ -1,9 +1,8 @@
 // ============================================================
-// MOCK DEMO ACCOUNTS
-// Password for all accounts: Demo@123
+// LOCAL SEED DATA ONLY
+// Used by the local-only workspace features (database, memberships,
+// chapter tasks/attendance). Not used for authentication.
 // ============================================================
-
-export const DEMO_PASSWORD = 'Demo@123';
 
 export const MOCK_USERS = [
   // Students
@@ -235,16 +234,3 @@ export const MOCK_USERS = [
   },
 ];
 
-export function authenticateUser(identifier, password) {
-  const normalized = String(identifier || '').trim().toLowerCase();
-  if (!normalized || password !== DEMO_PASSWORD) {
-    return null;
-  }
-  return (
-    MOCK_USERS.find(
-      (u) =>
-        u.email.toLowerCase() === normalized ||
-        u.username.toLowerCase() === normalized,
-    ) || null
-  );
-}

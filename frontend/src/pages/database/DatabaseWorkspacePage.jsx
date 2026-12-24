@@ -7,6 +7,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { readChapterStore } from '../../services/chapterStore';
 import { COMMITTEES, getMemberships, updateMemberships } from '../../services/membershipService';
 import { MOCK_USERS } from '../../services/mockUsers';
+import BackendDatabaseRowsPanel from './BackendDatabaseRowsPanel';
 import {
   COLUMN_TYPES,
   COMMITTEE_NAMES,
@@ -909,11 +910,15 @@ export default function DatabaseWorkspacePage() {
             <header className="db-hero">
               <div>
                 <p className="db-kicker">CHAPTER WORKSPACE</p>
-                <h1>Database</h1>
+                <h1>
+                  Database <span className="api-badge api-badge--local">Local workspace</span>
+                </h1>
                 <p>Explore committee records and manage your custom tables in one workspace.</p>
               </div>
               <div className="db-hero-icon">{icon('fa-database')}</div>
             </header>
+
+            <BackendDatabaseRowsPanel />
 
             {centralLeadership && (
               <section className="db-leadership-section" aria-labelledby="central-leadership-heading">

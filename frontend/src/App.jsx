@@ -15,6 +15,8 @@ import SessionsPage from './pages/admin/SessionsPage';
 import MemberProgressPage from './pages/admin/MemberProgressPage';
 import AttendancePage from './pages/admin/AttendancePage';
 import PointsPage from './pages/admin/PointsPage';
+import FeedbackPage from './pages/site/FeedbackPage';
+import CertificatesPage from './pages/site/CertificatesPage';
 
 import { CatalogPage, EventsPage, AboutPage, TeamPage, ContactPage } from './pages/site/PublicPages';
 import { UsersPage, AccessPage } from './pages/site/ManagePages';
@@ -22,6 +24,7 @@ import DatabaseWorkspacePage from './pages/database/DatabaseWorkspacePage';
 
 const ADMIN_ROLES = ['committee_admin', 'president', 'vp', 'secretary'];
 const SESSIONS_ROLES = ['member', ...ADMIN_ROLES];
+const ALL_AUTH_ROLES = ['student', 'member', ...ADMIN_ROLES];
 
 export default function App() {
   return (
@@ -158,6 +161,23 @@ export default function App() {
 
           <Route path="/workshops-courses" element={<CatalogPage />} />
           <Route path="/events" element={<EventsPage />} />
+          <Route path="/feedback" element={<FeedbackPage />} />
+          <Route
+            path="/admin/feedback"
+            element={
+              <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+                <FeedbackPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/certificates"
+            element={
+              <ProtectedRoute allowedRoles={ALL_AUTH_ROLES}>
+                <CertificatesPage />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/team" element={<TeamPage />} />
           <Route path="/contact" element={<ContactPage />} />

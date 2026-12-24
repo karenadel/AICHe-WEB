@@ -76,7 +76,9 @@ export default function MemberProgressPage() {
             <>
               <header className="dashboard__header">
                 <span className="eyebrow">Members</span>
-                <h1>Member Progress</h1>
+                <h1>
+                  Member Progress <span className="api-badge api-badge--local">Local workspace</span>
+                </h1>
                 <div style={{ marginTop: '10px' }}>
                   <button className="action-btn" type="button" onClick={handleReset}>
                     Reset demo data
