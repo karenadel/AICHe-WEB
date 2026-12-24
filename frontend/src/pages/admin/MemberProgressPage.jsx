@@ -12,6 +12,8 @@ import {
   readChapterStore,
   resetChapterStore,
 } from '../../services/chapterStore';
+import { getMemberships } from '../../services/membershipRecords';
+import { memberPointScopes, memberProgressScopes, membershipPointHistory } from '../../services/membershipPoints';
 import '../../styles/components/admin-layout.css';
 import '../../styles/pages/admin/member-progress.css';
 
@@ -28,29 +30,32 @@ export default function MemberProgressPage() {
   const availableCommittees = COMMITTEES.filter(
     (c) => showAll || !currentUser?.committee || c === currentUser.committee,
   );
-  const availableMembers = (store.members || []).filter(
-    (m) => showAll || !currentUser?.committee || m.committee === currentUser.committee,
-  );
-  const shown = availableMembers
-    .filter((m) => committeeFilter === 'all' || m.committee === committeeFilter)
-    .filter((m) => memberFilter === 'all' || m.id === memberFilter);
+  const memberships = getMemberships(store);
+  const availableMembers = (store.members || []).filter((m) => showAll || !currentUser?.committee ||
+    memberships.some((p) => p.memberId === m.id && p.committee === currentUser.committee));
+  const scope = showAll ? committeeFilter : currentUser?.committee || committeeFilter;
+  const shown = availableMembers.filter((m) => (scope === 'all' || memberships.some((p) => p.memberId === m.id && p.committee === scope))
+    && (memberFilter === 'all' || m.id === memberFilter));
+  const rows = shown.flatMap((member) => scope === 'all' ? [{ member, membership: null, total: calculateMemberPoints(store, member.id).total }]
+    : memberPointScopes(store, member.id).periods.filter((p) => p.membership.committee === scope)
+      .map((p) => ({ member, membership: p.membership, total: p.total })));
 
   const avgPoints = shown.length
     ? Math.round(
-        shown.reduce((sum, m) => sum + calculateMemberPoints(store, m.id).total, 0) /
-          shown.length,
+        rows.reduce((sum, row) => sum + row.total, 0) / rows.length,
       )
     : 0;
 
-  const history = shown.flatMap((m) =>
-    getMemberPointHistory(store, m.id).map((entry) => ({
+  const history = rows.flatMap(({ member: m, membership }) =>
+    (membership ? membershipPointHistory(store, m.id, membership.id) : getMemberPointHistory(store, m.id)).map((entry) => ({
       ...entry,
       memberName: m.name,
     })),
   );
 
   const handleReset = () => {
-    setStore(resetChapterStore());
+    const fresh = resetChapterStore();
+    if (fresh) setStore(fresh);
   };
 
   return (
@@ -143,22 +148,22 @@ export default function MemberProgressPage() {
                     </thead>
                     <tbody id="progressRows">
                       {shown.length > 0 ? (
-                        shown.map((m) => {
-                          const stats = getMemberProgressStats(store, m);
+                        rows.map(({ member: m, membership, total }) => {
+                          const stats = memberProgressScopes(store, m.id, membership?.id);
                           const sess = stats.find((s) => s.label === 'Sessions');
                           const tasks = stats.find((s) => s.label === 'Tasks');
                           const quizzes = stats.find((s) => s.label === 'Quizzes');
                           const exams = stats.find((s) => s.label === 'Exams');
                           return (
-                            <tr key={m.id}>
+                            <tr key={membership?.id || m.id}>
                               <td>{m.name}</td>
-                              <td>{m.committee}</td>
+                              <td>{membership ? `${membership.committee} · ${membership.status}` : 'Chapter-wide'}</td>
                               <td>{sess?.fraction}</td>
                               <td>{tasks?.fraction}</td>
                               <td>{quizzes?.fraction}</td>
                               <td>{exams?.fraction}</td>
                               <td>
-                                <strong>{calculateMemberPoints(store, m.id).total}</strong>
+                                <strong>{total}</strong>
                               </td>
                               <td>
                                 <Link to={`/member/profile/${m.id}`}>Open profile</Link>

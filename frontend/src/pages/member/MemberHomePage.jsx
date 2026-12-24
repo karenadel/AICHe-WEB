@@ -71,6 +71,7 @@ export default function MemberHomePage() {
     sessions,
     committees,
     totalPoints,
+    membershipPoints,
   } = getMemberHomeData(currentUser);
 
   return (
@@ -371,9 +372,12 @@ export default function MemberHomePage() {
               </span>
               <div>
                 <b>{totalPoints}</b>
-                <small>Total Points</small>
+                <small>Chapter-wide points</small>
               </div>
             </div>
+            {membershipPoints.map(({ membership: m, total }) => <p key={m.id}>
+              {m.committee} · {m.status} · {m.joinedAt || 'Unknown start'} — {total} points
+            </p>)}
             <a className="button outline history" href="#activity">
               View History
             </a>

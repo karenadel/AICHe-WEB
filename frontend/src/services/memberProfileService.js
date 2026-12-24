@@ -3,8 +3,10 @@ import {
   getMemberPointHistory,
   getMemberProgressStats,
   readChapterStore,
-  saveChapterStore,
+  persistChapterStore,
 } from './chapterStore.js';
+import { memberPointScopes, memberProgressScopes } from './membershipPoints';
+import { getMemberships } from './membershipRecords';
 
 export function getMemberProfileData(targetMemberId, currentUser) {
   const store = readChapterStore();
@@ -31,6 +33,7 @@ export function getMemberProfileData(targetMemberId, currentUser) {
     statusClass: entry.points >= 0 ? 'earned' : 'deducted',
   }));
   const monthlyReports = store.monthlyReports?.[member.id] || [];
+  const scopes = memberPointScopes(store, member.id);
 
   return {
     member,
@@ -49,6 +52,12 @@ export function getMemberProfileData(targetMemberId, currentUser) {
       position: 'Member',
       joinDate: member.joinDate,
     },
+    memberships: scopes.periods,
+    unassignedActivities: scopes.unassigned,
+    chapterProgress: memberProgressScopes(store, member.id),
+    membershipProgress: scopes.periods.map(({ membership }) => ({
+      membership, metrics: memberProgressScopes(store, member.id, membership.id),
+    })),
     points: {
       total: pointsSummary.total,
       note: 'Points are calculated automatically based on your activities, sessions, tasks, events, and bonus.',
@@ -59,8 +68,11 @@ export function getMemberProfileData(targetMemberId, currentUser) {
   };
 }
 
-export function addMemberMonthlyReport(memberId, { month, fileName, uploadedBy }) {
+export function addMemberMonthlyReport(memberId, { month, fileName, uploadedBy, membershipId }) {
   const store = readChapterStore();
+  if (membershipId && !getMemberships(store).some((m) => m.id === membershipId && m.memberId === memberId)) {
+    throw new Error('Choose a membership belonging to this member.');
+  }
   const existing = store.monthlyReports?.[memberId] || [];
   const nextReport = {
     id: `rep_${Date.now()}`,
@@ -69,6 +81,7 @@ export function addMemberMonthlyReport(memberId, { month, fileName, uploadedBy }
     fileName: fileName.trim(),
     uploadedBy: uploadedBy || 'qc@demo.aiche',
     uploadedAt: new Date().toISOString().slice(0, 10),
+    ...(membershipId ? { membershipId } : {}),
   };
   const nextStore = {
     ...store,
@@ -77,6 +90,16 @@ export function addMemberMonthlyReport(memberId, { month, fileName, uploadedBy }
       [memberId]: [nextReport, ...existing],
     },
   };
-  saveChapterStore(nextStore);
+  persistChapterStore(nextStore);
   return nextStore;
+}
+
+// Keep the draft available for retry when reading or writing fails.
+export function submitMemberReportDraft(memberId, draft, uploadedBy) {
+  try {
+    addMemberMonthlyReport(memberId, { ...draft, uploadedBy });
+    return { ok: true, draft: { ...draft, fileName: '' } };
+  } catch (error) {
+    return { ok: false, draft, error };
+  }
 }

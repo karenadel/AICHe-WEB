@@ -4,7 +4,7 @@ import Navbar from '../../components/navbar/Navbar';
 import { useAuth } from '../../context/AuthContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import {
-  addMemberMonthlyReport,
+  submitMemberReportDraft,
   getMemberProfileData,
 } from '../../services/memberProfileService';
 import '../../styles/pages/member/member-profile.css';
@@ -17,6 +17,8 @@ export default function MemberProfilePage() {
 
   const [reportMonth, setReportMonth] = useState('November 2026');
   const [reportFileName, setReportFileName] = useState('');
+  const [reportMembershipId, setReportMembershipId] = useState('');
+  const [reportError, setReportError] = useState('');
   const fileInputRef = useRef(null);
 
   const canUploadReport = isQC() || hasFullAccess();
@@ -25,7 +27,10 @@ export default function MemberProfilePage() {
   const {
     member,
     personal,
-    committee,
+    memberships,
+    chapterProgress,
+    membershipProgress,
+    unassignedActivities,
     points,
     progressItems,
     pointHistory,
@@ -35,12 +40,15 @@ export default function MemberProfilePage() {
   const handleReportUpload = (event) => {
     event.preventDefault();
     if (!canUploadReport || !reportFileName.trim() || !reportMonth.trim()) return;
-    addMemberMonthlyReport(member.id, {
-      month: reportMonth,
-      fileName: reportFileName,
-      uploadedBy: currentUser?.email,
-    });
-    setReportFileName('');
+    const result = submitMemberReportDraft(member.id, {
+      month: reportMonth, fileName: reportFileName, membershipId: reportMembershipId,
+    }, currentUser?.email);
+    if (!result.ok) {
+      setReportError(result.error.message || 'The report could not be saved. Retry.');
+      return;
+    }
+    setReportError('');
+    setReportFileName(result.draft.fileName);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -122,18 +130,11 @@ export default function MemberProfilePage() {
               <div className="committee-symbol">
                 <i className="fa-solid fa-people-group"></i>
               </div>
-              <div className="committee-item">
-                <span>Committee</span>
-                <strong>{committee.name}</strong>
-              </div>
-              <div className="committee-item">
-                <span>Position</span>
-                <strong>{committee.position}</strong>
-              </div>
-              <div className="committee-item">
-                <span>Join Date</span>
-                <strong>{committee.joinDate}</strong>
-              </div>
+              {memberships.length ? memberships.map(({ membership: m }) => <div className="committee-item" key={m.id}>
+                <span>{m.status} · {m.position}</span>
+                <strong>{m.committee}</strong>
+                <small>{m.joinedAt || 'Start unknown'} — {m.endedAt || (m.status === 'Active' ? 'Present' : 'End unknown')}</small>
+              </div>) : <p>No memberships recorded.</p>}
             </div>
           </article>
         </section>
@@ -152,9 +153,11 @@ export default function MemberProfilePage() {
               </div>
               <div className="points-number">
                 <strong>{points.total}</strong>
-                <span>Total Points</span>
+                <span>Chapter-wide points</span>
               </div>
               <p>{points.note}</p>
+              {memberships.map(({ membership: m, total }) => <p key={m.id}>{m.committee} · {m.status} · {m.joinedAt || 'Unknown start'} — {total} points</p>)}
+              {unassignedActivities.length > 0 && <p>{unassignedActivities.length} historical activities have no confirmed committee destination.</p>}
             </div>
           </article>
 
@@ -166,7 +169,7 @@ export default function MemberProfilePage() {
               <h2>Progress Overview</h2>
             </header>
             <div className="progress-list">
-              {progressItems.map((item) => (
+              {chapterProgress.map((item) => (
                 <div key={item.id} className="progress-item">
                   <div className={`ring ${item.colorClass}`} style={{ '--progress': item.progress }}>
                     <span>{item.progress}%</span>
@@ -176,6 +179,10 @@ export default function MemberProfilePage() {
                 </div>
               ))}
             </div>
+            {membershipProgress.map(({ membership: m, metrics }) => <div key={m.id}>
+              <h3>{m.committee} · {m.joinedAt || 'Unknown start'}</h3>
+              {metrics.map((item) => <p key={item.label}>{item.label} · {item.fraction}</p>)}
+            </div>)}
           </article>
         </section>
 
@@ -246,6 +253,15 @@ export default function MemberProfilePage() {
                     setReportFileName(f ? f.name : '');
                   }}
                 />
+                <label>Report membership
+                  <select value={reportMembershipId} onChange={(e) => setReportMembershipId(e.target.value)}>
+                    <option value="">Chapter-wide</option>
+                    {memberships.map(({ membership: m }) => <option key={m.id} value={m.id}>
+                      {m.committee} · {m.joinedAt || 'Unknown start'} · {m.status}
+                    </option>)}
+                  </select>
+                </label>
+                {reportError && <p role="alert">{reportError}</p>}
                 <button
                   type="submit"
                   className="view-button"
@@ -266,6 +282,10 @@ export default function MemberProfilePage() {
                   <div key={report.id} className="report-row">
                     <span>
                       {report.month}
+                      <small style={{ display: 'block' }}>{report.membershipId
+                        ? (() => { const m = memberships.find((p) => p.membership.id === report.membershipId)?.membership;
+                          return m ? `${m.committee} · ${m.joinedAt || 'Unknown start'}` : 'Membership unknown'; })()
+                        : 'Chapter-wide / legacy report'}</small>
                       {report.fileName && (
                         <small style={{ display: 'block', fontSize: '10px', color: '#6b7280' }}>
                           {report.fileName}

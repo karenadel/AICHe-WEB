@@ -9,6 +9,7 @@ import {
   readChapterStore,
   resetChapterStore,
 } from '../../services/chapterStore';
+import { memberPointScopes } from '../../services/membershipPoints';
 import '../../styles/components/admin-layout.css';
 import '../../styles/pages/admin/member-progress.css';
 
@@ -16,16 +17,23 @@ export default function PointsPage() {
   useDocumentTitle('Points — AIChE Cairo');
   const { currentUser, can, hasFullAccess, isQC } = useAuth();
   const [store, setStore] = useState(() => readChapterStore());
+  const [scope, setScope] = useState('chapter');
 
   const canView = can('view_points');
   const showAll = hasFullAccess() || isQC();
 
-  const scopedMembers = (store.members || []).filter(
-    (m) => showAll || !currentUser?.committee || m.committee === currentUser.committee,
-  );
+  const selectedScope = showAll ? scope : currentUser?.committee || 'chapter';
+  const rows = (store.members || []).flatMap((member) => {
+    const scopes = memberPointScopes(store, member.id);
+    if (selectedScope === 'chapter') return [{ member, key: member.id, label: 'Chapter-wide', total: scopes.chapter.total }];
+    return scopes.periods.filter(({ membership }) => membership.committee === selectedScope)
+      .map(({ membership, total }) => ({ member, key: membership.id,
+        label: `${membership.committee} · ${membership.status} · ${membership.joinedAt || 'Unknown start'}`, total }));
+  });
 
   const handleReset = () => {
-    setStore(resetChapterStore());
+    const fresh = resetChapterStore();
+    if (fresh) setStore(fresh);
   };
 
   return (
@@ -84,36 +92,31 @@ export default function PointsPage() {
 
                 <div id="pointsTotals">
                   <h2>Member totals</h2>
+                  {showAll && <label>Points scope{' '}
+                    <select value={scope} onChange={(e) => setScope(e.target.value)}>
+                      <option value="chapter">Chapter-wide</option>
+                      {['Web Development', 'QC', 'OC', 'Marketing', 'PR', 'Technical', 'General Committee'].map((c) => <option key={c}>{c}</option>)}
+                    </select>
+                  </label>}
                   <div className="table-wrap">
                     <table>
                       <thead>
                         <tr>
                           <th>Member</th>
-                          <th>Committee</th>
-                          <th>Attendance</th>
-                          <th>Tasks</th>
-                          <th>Events</th>
-                          <th>Engagement</th>
-                          <th>Bonus</th>
-                          <th>Total</th>
+                          <th>Points scope</th>
+                          <th>Total points</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {scopedMembers.map((m) => {
-                          const pts = calculateMemberPoints(store, m.id);
+                        {rows.map(({ member: m, key, label, total }) => {
                           return (
-                            <tr key={m.id}>
+                            <tr key={key}>
                               <td>
                                 <Link to={`/member/profile/${m.id}`}>{m.name}</Link>
                               </td>
-                              <td>{m.committee}</td>
-                              <td>{pts.attendance}</td>
-                              <td>{pts.tasks}</td>
-                              <td>{pts.events}</td>
-                              <td>{pts.engagement}</td>
-                              <td>{pts.bonus}</td>
+                              <td>{label}</td>
                               <td>
-                                <strong>{pts.total}</strong>
+                                <strong>{total}</strong>
                               </td>
                             </tr>
                           );

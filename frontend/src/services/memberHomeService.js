@@ -3,6 +3,9 @@ import {
   getMemberScoreForSession,
   readChapterStore,
 } from './chapterStore.js';
+import { getMemberships } from './membershipRecords';
+import { activityVisibleToMember } from './activityContext';
+import { memberPointScopes } from './membershipPoints';
 
 const baseContinueLearning = [
   {
@@ -96,15 +99,12 @@ export function getMemberHomeData(currentUser) {
     ) || store.members[0];
 
   const totalPoints = calculateMemberPoints(store, member.id).total;
+  const memberships = getMemberships(store).filter((m) => m.memberId === member.id);
+  const scopes = memberPointScopes(store, member.id);
   const firstName = (member.name || 'Member').split(' ')[0];
 
   const visibleSessions = (store.sessions || [])
-    .filter(
-      (s) =>
-        s.visibility === 'public' ||
-        s.owner === member.committee ||
-        (s.targetCommittees || []).includes(member.committee),
-    )
+    .filter((s) => activityVisibleToMember(store, s, member.id))
     .slice(0, 3)
     .map((s) => {
       const sc = getMemberScoreForSession(store, s.id, member.id);
@@ -114,16 +114,14 @@ export function getMemberHomeData(currentUser) {
       return {
         id: s.id,
         title: s.title,
-        committee: s.visibility === 'public' ? 'Public Session' : `${s.owner} Committee`,
+        committee: `Organized by ${s.owner || 'Unknown committee'}${s.visibility === 'public' ? ' · Public' : ''}`,
         date: `${s.date} · ${s.time || '10:00 AM'}`,
         status: sc.attendance ? `${statusLabel} ✓` : statusLabel,
         statusClass,
       };
     });
 
-  const committeeSummary = [member.committee, 'Marketing', 'Events']
-    .filter((v, i, a) => v && a.indexOf(v) === i)
-    .slice(0, 3)
+  const committeeSummary = [...new Set(memberships.filter((m) => m.status === 'Active').map((m) => m.committee))]
     .map((comm, idx) => {
       const sessCount = (store.sessions || []).filter((s) => s.owner === comm).length;
       const taskCount = (store.tasks || []).filter((t) => t.owner === comm).length;
@@ -132,7 +130,7 @@ export function getMemberHomeData(currentUser) {
         name: `${comm} Committee`,
         sessions: `${sessCount}`,
         tasks: `${taskCount}`,
-        members: `${(store.members || []).filter((m) => m.committee === comm).length || 12}`,
+        members: String(getMemberships(store).filter((m) => m.committee === comm && m.status === 'Active').length),
       };
     });
 
@@ -141,8 +139,8 @@ export function getMemberHomeData(currentUser) {
     heroStats: [
       { id: 1, value: '3', label: 'Enrolled Courses', roundClass: 'sage' },
       { id: 2, value: String((store.events || []).length), label: 'Upcoming Events', roundClass: 'peach' },
-      { id: 3, value: '1', label: 'Committee(s)', roundClass: 'sage' },
-      { id: 4, value: String(totalPoints), label: 'Points', roundClass: 'peach' },
+      { id: 3, value: String(memberships.filter((m) => m.status === 'Active').length), label: 'Committee(s)', roundClass: 'sage' },
+      { id: 4, value: String(totalPoints), label: 'Chapter points', roundClass: 'peach' },
     ],
     learningOverview: {
       enrolledCourses: 3,
@@ -155,5 +153,6 @@ export function getMemberHomeData(currentUser) {
     sessions: visibleSessions,
     committees: committeeSummary,
     totalPoints,
+    membershipPoints: scopes.periods,
   };
 }

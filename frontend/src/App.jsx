@@ -17,7 +17,8 @@ import AttendancePage from './pages/admin/AttendancePage';
 import PointsPage from './pages/admin/PointsPage';
 
 import { CatalogPage, EventsPage, AboutPage, TeamPage, ContactPage } from './pages/site/PublicPages';
-import { DatabasePage, UsersPage, AccessPage } from './pages/site/ManagePages';
+import { UsersPage, AccessPage } from './pages/site/ManagePages';
+import DatabaseWorkspacePage from './pages/database/DatabaseWorkspacePage';
 
 const ADMIN_ROLES = ['committee_admin', 'president', 'vp', 'secretary'];
 const SESSIONS_ROLES = ['member', ...ADMIN_ROLES];
@@ -160,7 +161,7 @@ export default function App() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/team" element={<TeamPage />} />
           <Route path="/contact" element={<ContactPage />} />
-          <Route path="/database" element={<ProtectedRoute allowedRoles={SESSIONS_ROLES}><DatabasePage /></ProtectedRoute>} />
+          <Route path="/database" element={<ProtectedRoute allowedRoles={SESSIONS_ROLES}><DatabaseWorkspacePage /></ProtectedRoute>} />
           <Route path="/admin/users" element={<ProtectedRoute allowedRoles={ADMIN_ROLES}><UsersPage /></ProtectedRoute>} />
           <Route path="/admin/access" element={<ProtectedRoute allowedRoles={ADMIN_ROLES}><AccessPage /></ProtectedRoute>} />
           <Route path="*" element={<Navigate to="/guest" replace />} />

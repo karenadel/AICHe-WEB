@@ -3,6 +3,8 @@ import Navbar from '../../components/navbar/Navbar';
 import { useAuth } from '../../context/AuthContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { AwardDestination, useAwardSelections } from '../../components/AwardDestination';
+import { activityVisibleToMember, activityCommitteeMetadata, eligibleMemberships, writeAwardContext, awardKey } from '../../services/activityContext';
 import {
   COMMITTEES,
   ENGAGEMENT_STATUS_POINTS,
@@ -34,6 +36,7 @@ export default function SessionsPage() {
   const { currentUser, hasFullAccess, isQC } = useAuth();
 
   const [store, setStore] = useState(() => readChapterStore());
+  const awardSelections = useAwardSelections();
   const [activeFilter, setActiveFilter] = useState('all');
   const [addMenuOpen, setAddMenuOpen] = useState(false);
 
@@ -83,11 +86,7 @@ export default function SessionsPage() {
       );
     }
     // Member: their committee + Public
-    return (
-      item.visibility === 'public' ||
-      item.owner === userCommittee ||
-      (item.targetCommittees || []).includes(userCommittee)
-    );
+    return activityVisibleToMember(store, item, currentUser?.id);
   };
 
   const canEditItem = (item) => {
@@ -105,8 +104,8 @@ export default function SessionsPage() {
         ? visibleItems.filter(
             (item) =>
               item.visibility === 'specific' &&
-              (item.owner === userCommittee ||
-                (item.targetCommittees || []).includes(userCommittee)),
+              (isMember ? activityVisibleToMember(store, item, currentUser?.id) :
+                item.owner === userCommittee || (item.targetCommittees || []).includes(userCommittee)),
           )
         : visibleItems;
 
@@ -178,7 +177,11 @@ export default function SessionsPage() {
     }
 
     const prefix = editorForm.type === 'session' ? 'sess' : 'task';
+    let committeeMetadata;
+    try { committeeMetadata = activityCommitteeMetadata(existing?.owner || editorForm.owner, targetCommittees); }
+    catch (error) { alert(error.message); return; }
     const record = {
+      ...existing,
       id: id || `${prefix}_${Date.now()}`,
       type: editorForm.type,
       title: editorForm.title.trim(),
@@ -192,6 +195,7 @@ export default function SessionsPage() {
       owner: existing?.owner || editorForm.owner,
       visibility: editorForm.visibility,
       targetCommittees,
+      ...committeeMetadata,
       status: editorForm.status || (editorForm.type === 'task' ? 'Open' : 'Upcoming'),
     };
 
@@ -210,7 +214,7 @@ export default function SessionsPage() {
       nextStore.tasks = list;
     }
 
-    saveChapterStore(nextStore);
+    if (!saveChapterStore(nextStore)) return;
     setStore(nextStore);
     setEditorOpen(false);
   };
@@ -229,60 +233,63 @@ export default function SessionsPage() {
         ? [selectedItem]
         : [];
 
-  const scoringTargetCommittees = selectedItem
-    ? selectedItem.visibility === 'public'
-      ? COMMITTEES
-      : selectedItem.targetCommittees?.length
-        ? selectedItem.targetCommittees
-        : [selectedItem.owner]
-    : [];
-
   const sessionMembers = (store.members || []).filter((member) => {
     if (isMember) {
       return member.id === currentUser?.id;
     }
-    return scoringTargetCommittees.includes(member.committee);
+    return Boolean(selectedItem && (eligibleMemberships(store, selectedItem.type, selectedItem.id, member.id).length ||
+      (selectedItem.type === 'session' ? store.sessionScores : store.taskStatuses)?.[`${selectedItem.id}:${member.id}`]));
   });
+
+  const prepareAward = (kind, activityId, memberId) => {
+    try {
+      return writeAwardContext(store, kind, activityId, memberId, awardSelections.selections[awardKey(kind, activityId, memberId)]);
+    } catch (error) { alert(error.message); return null; }
+  };
 
   const updateSessionScore = (sessionId, memberId, patch) => {
     if (!canScore) return;
+    const base = prepareAward('session', sessionId, memberId);
+    if (!base) return;
     const key = `${sessionId}:${memberId}`;
     const existing = getMemberScoreForSession(store, sessionId, memberId);
     const nextStore = {
-      ...store,
+      ...base,
       sessionScores: {
         ...(store.sessionScores || {}),
         [key]: {
+          ...(store.sessionScores?.[key] || {}),
           ...existing,
           ...patch,
           updatedAt: new Date().toISOString().slice(0, 10),
         },
       },
     };
-    saveChapterStore(nextStore);
-    setStore(nextStore);
+    if (saveChapterStore(nextStore)) setStore(nextStore);
   };
 
   const updateTaskStatus = (taskId, memberId, status) => {
     if (!canScore) return;
+    const base = prepareAward('task', taskId, memberId);
+    if (!base) return;
     const key = `${taskId}:${memberId}`;
     const nextStore = {
-      ...store,
+      ...base,
       taskStatuses: {
         ...(store.taskStatuses || {}),
         [key]: {
+          ...(store.taskStatuses?.[key] || {}),
           status,
           updatedAt: new Date().toISOString().slice(0, 10),
         },
       },
     };
-    saveChapterStore(nextStore);
-    setStore(nextStore);
+    if (saveChapterStore(nextStore)) setStore(nextStore);
   };
 
   const handleResetDemo = () => {
     const fresh = resetChapterStore();
-    setStore(fresh);
+    if (fresh) setStore(fresh);
   };
 
   const sessionTargetForScoring =
@@ -880,8 +887,10 @@ export default function SessionsPage() {
                               <strong>{member.name}</strong>
                               <br />
                               <small>
-                                @{member.username} · {member.committee}
+                                @{member.username}
                               </small>
+                              {canScore && sessionTargetForScoring && <AwardDestination {...awardSelections} store={store}
+                                kind="session" activityId={sessionTargetForScoring.id} memberId={member.id} />}
                             </td>
                             <td>
                               {sessionTargetForScoring ? (
@@ -930,6 +939,8 @@ export default function SessionsPage() {
                                   return (
                                     <div key={task.id} className="task-score-row">
                                       <small>{task.title}: </small>
+                                      {canScore && <AwardDestination {...awardSelections} store={store}
+                                        kind="task" activityId={task.id} memberId={member.id} />}
                                       {canScore ? (
                                         <select
                                           value={ts.status}

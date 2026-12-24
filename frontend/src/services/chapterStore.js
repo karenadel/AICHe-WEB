@@ -5,8 +5,11 @@
 // ============================================================
 
 import { MOCK_USERS } from './mockUsers.js';
+import { CHAPTER_STORE_KEY, ChapterDataError, getChapterStorage, readChapterSnapshot, saveChapterSnapshot, backupChapterRaw } from './chapterStorage';
+import { getMemberships } from './membershipRecords';
+import { HISTORICAL_FIELDS } from './chapterValidation';
+export { CHAPTER_STORE_KEY } from './chapterStorage';
 
-export const CHAPTER_STORE_KEY = 'aiche.chapterStore.v1';
 
 export const COMMITTEES = [
   'Marketing',
@@ -326,31 +329,54 @@ function buildDefaultStore() {
 }
 
 export function readChapterStore() {
-  try {
-    const raw = localStorage.getItem(CHAPTER_STORE_KEY);
-    if (raw) {
-      return JSON.parse(raw);
-    }
-  } catch (err) {
-    console.warn('Could not read chapter store', err);
-  }
-  const seeded = buildDefaultStore();
-  saveChapterStore(seeded);
-  return seeded;
+  return readChapterSnapshot(getChapterStorage(), buildDefaultStore);
+}
+
+export function persistChapterStore(store) {
+  return saveChapterSnapshot(getChapterStorage(), store);
 }
 
 export function saveChapterStore(store) {
   try {
-    localStorage.setItem(CHAPTER_STORE_KEY, JSON.stringify(store));
+    persistChapterStore(store);
+    return true;
   } catch (err) {
-    console.warn('Could not save chapter store', err);
+    if (typeof window !== 'undefined') window.alert(err.message || 'Chapter data could not be saved.');
+    else console.error(err);
+    return false;
   }
 }
 
 export function resetChapterStore() {
-  const fresh = buildDefaultStore();
-  saveChapterStore(fresh);
-  return fresh;
+  try {
+    const storage = getChapterStorage();
+    const current = readChapterSnapshot(storage);
+    if (current.memberships !== undefined || current.membershipActivity !== undefined || getMemberships(current).length) {
+      throw new ChapterDataError('RESET_PROTECTED', 'Demo reset is unavailable when explicit or legacy membership history exists.');
+    }
+    if (HISTORICAL_FIELDS.some((field) => Object.keys(current[field] || {}).length) ||
+        ['sessions', 'tasks', 'events'].some((field) => current[field].length)) {
+      throw new ChapterDataError('RESET_PROTECTED', 'Demo reset is unavailable while chapter activity or reports exist.');
+    }
+    const seed = buildDefaultStore();
+    if (current.members.length && JSON.stringify(current.members) !== JSON.stringify(seed.members)) {
+      throw new Error('Demo reset is unavailable when member records differ from the demo seed.');
+    }
+    if (typeof window !== 'undefined' && !window.confirm('Reset chapter demo sessions, tasks, events, scores, attendance, reports and progress to the seed data? A backup will be retained.')) {
+      return null;
+    }
+    // The snapshot raw value is checked again by saveChapterSnapshot before writing.
+    let raw;
+    try { raw = storage.getItem(CHAPTER_STORE_KEY); }
+    catch (cause) { throw new ChapterDataError('STORAGE_READ_FAILED', 'Could not read storage before reset. Nothing was reset.', { cause }); }
+    backupChapterRaw(storage, raw, 'aiche.chapterStore.beforeReset.v1');
+    const fresh = { ...current, ...seed };
+    saveChapterSnapshot(storage, fresh);
+    return fresh;
+  } catch (err) {
+    if (typeof window !== 'undefined') window.alert(err.message || 'Chapter data could not be reset.');
+    return null;
+  }
 }
 
 export function getMemberScoreForSession(store, sessionId, memberId) {

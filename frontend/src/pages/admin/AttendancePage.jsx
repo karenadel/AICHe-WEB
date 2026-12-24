@@ -4,6 +4,9 @@ import Navbar from '../../components/navbar/Navbar';
 import MemberSidebar from '../../components/sidebar/MemberSidebar';
 import { useAuth } from '../../context/AuthContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { AwardDestination, useAwardSelections } from '../../components/AwardDestination';
+import { awardKey, eligibleMemberships, writeAwardContext } from '../../services/activityContext';
+import { getMemberships } from '../../services/membershipRecords';
 import {
   COMMITTEES,
   EVENT_ATTENDANCE_POINTS,
@@ -21,6 +24,7 @@ export default function AttendancePage() {
   useDocumentTitle('Attendance — AIChE Cairo');
   const { currentUser, can, hasFullAccess, isQC } = useAuth();
   const [store, setStore] = useState(() => readChapterStore());
+  const awardSelections = useAwardSelections();
 
   const canView = can('view_attendance');
   const canEdit = can('edit_attendance') || isQC() || hasFullAccess();
@@ -48,20 +52,20 @@ export default function AttendancePage() {
 
   const currentSession = scopedSessions.find((s) => s.id === selectedSessionId);
   const shownMembers = (store.members || []).filter((m) => {
-    if (!showAll && currentUser?.committee && m.committee !== currentUser.committee) {
-      return false;
-    }
-    if (committeeFilter !== 'all' && m.committee !== committeeFilter) {
-      return false;
-    }
-    if (mode === 'sessions' && currentSession && currentSession.visibility !== 'public') {
-      const targets = currentSession.targetCommittees?.length
-        ? currentSession.targetCommittees
-        : [currentSession.owner];
-      return targets.includes(m.committee);
-    }
-    return true;
+    const memberships = getMemberships(store).filter((p) => p.memberId === m.id &&
+      (showAll || !currentUser?.committee || p.committee === currentUser.committee) &&
+      (committeeFilter === 'all' || p.committee === committeeFilter));
+    const kind = mode === 'sessions' ? 'session' : 'event';
+    const id = mode === 'sessions' ? selectedSessionId : selectedEventId;
+    const recorded = (mode === 'sessions' ? store.sessionScores : store.eventAttendance)?.[`${id}:${m.id}`];
+    return memberships.some((p) => p.status === 'Active' &&
+      eligibleMemberships(store, kind, id, m.id).some((e) => e.id === p.id)) || Boolean(recorded && memberships.length);
   });
+
+  const prepareAward = (kind, id, memberId) => {
+    try { return writeAwardContext(store, kind, id, memberId, awardSelections.selections[awardKey(kind, id, memberId)]); }
+    catch (error) { alert(error.message); return null; }
+  };
 
   const handleEventAttendanceChange = (memberId, statusValue) => {
     if (!canEdit) {
@@ -69,18 +73,22 @@ export default function AttendancePage() {
       return;
     }
     const key = `${selectedEventId}:${memberId}`;
+    const base = statusValue ? prepareAward('event', selectedEventId, memberId) : store;
+    if (!base) return;
     const nextEventAttendance = { ...(store.eventAttendance || {}) };
     if (statusValue) {
       nextEventAttendance[key] = {
+        ...(store.eventAttendance?.[key] || {}),
         status: statusValue,
         updatedAt: new Date().toISOString().slice(0, 10),
       };
+    } else if (store.awardContexts?.[awardKey('event', selectedEventId, memberId)]) {
+      nextEventAttendance[key] = { ...store.eventAttendance?.[key], status: '', updatedAt: new Date().toISOString().slice(0, 10) };
     } else {
       delete nextEventAttendance[key];
     }
-    const nextStore = { ...store, eventAttendance: nextEventAttendance };
-    saveChapterStore(nextStore);
-    setStore(nextStore);
+    const nextStore = { ...base, eventAttendance: nextEventAttendance };
+    if (saveChapterStore(nextStore)) setStore(nextStore);
   };
 
   const handleSessionAttendanceChange = (memberId, statusValue) => {
@@ -89,24 +97,27 @@ export default function AttendancePage() {
       return;
     }
     const key = `${selectedSessionId}:${memberId}`;
+    const base = prepareAward('session', selectedSessionId, memberId);
+    if (!base) return;
     const existing = getMemberScoreForSession(store, selectedSessionId, memberId);
     const nextStore = {
-      ...store,
+      ...base,
       sessionScores: {
         ...(store.sessionScores || {}),
         [key]: {
+          ...(store.sessionScores?.[key] || {}),
           ...existing,
           attendance: statusValue,
           updatedAt: new Date().toISOString().slice(0, 10),
         },
       },
     };
-    saveChapterStore(nextStore);
-    setStore(nextStore);
+    if (saveChapterStore(nextStore)) setStore(nextStore);
   };
 
   const handleReset = () => {
-    setStore(resetChapterStore());
+    const fresh = resetChapterStore();
+    if (fresh) setStore(fresh);
   };
 
   return (
@@ -218,8 +229,9 @@ export default function AttendancePage() {
                             return (
                               <tr key={m.id}>
                                 <td>{m.name}</td>
-                                <td>{m.committee}</td>
+                                <td>{getMemberships(store).filter((p) => p.memberId === m.id && p.status === 'Active').map((p) => p.committee).join(', ')}</td>
                                 <td>
+                                  {canEdit && <AwardDestination {...awardSelections} store={store} kind="event" activityId={selectedEventId} memberId={m.id} />}
                                   <select
                                     disabled={!canEdit}
                                     value={status}
@@ -251,8 +263,9 @@ export default function AttendancePage() {
                           return (
                             <tr key={m.id}>
                               <td>{m.name}</td>
-                              <td>{m.committee}</td>
+                              <td>{getMemberships(store).filter((p) => p.memberId === m.id && p.status === 'Active').map((p) => p.committee).join(', ')}</td>
                               <td>
+                                {canEdit && <AwardDestination {...awardSelections} store={store} kind="session" activityId={selectedSessionId} memberId={m.id} />}
                                 <select
                                   disabled={!canEdit}
                                   value={sc.attendance}
